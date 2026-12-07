@@ -31,6 +31,7 @@ type Look struct {
 	Effect string `json:"effect"`
 	Name   string `json:"name_style"`
 	BG     string `json:"bg"`
+	Custom string `json:"pic"`
 }
 
 type market struct {
@@ -88,7 +89,7 @@ func (a *app) loadMarket() error {
 	if _, e := cloud("GET", "/rest/v1/owned?select=item", tok, nil, &own); e != nil {
 		return e
 	}
-	if _, e := cloud("GET", "/rest/v1/profiles?select=bio,deco,effect,name_style,bg&id=eq."+uid, tok, nil, &look); e != nil {
+	if _, e := cloud("GET", "/rest/v1/profiles?select=bio,deco,effect,name_style,bg,pic&id=eq."+uid, tok, nil, &look); e != nil {
 		return e
 	}
 	a.mu.Lock()
@@ -101,6 +102,13 @@ func (a *app) loadMarket() error {
 		a.mk.Owned[o.Item] = true
 	}
 	if len(look) == 1 {
+		if a.mk.Look.Custom != "" && look[0].Custom == "" && a.pic != "" {
+			// it was taken down, so stop showing it here too
+			os.Remove(a.picFile())
+			a.pic = ""
+			a.picN++
+		}
+		look[0].Custom = picURL(look[0].Custom)
 		a.mk.Look = look[0]
 		a.d.Profile.Bio = look[0].Bio
 	}
@@ -233,14 +241,53 @@ func (a *app) setBio(t string) error {
 	return nil
 }
 
-// ---- your own picture: stays on this PC ----
+// ---- your own picture: checked by the server before anyone else sees it ----
+
+var picPath = regexp.MustCompile(`^[0-9a-f-]{36}/[0-9a-f-]{36}\.jpg$`)
+
+func picURL(p string) string {
+	if !picPath.MatchString(p) {
+		return ""
+	}
+	return cloudURL + "/storage/v1/object/public/avatars/" + p
+}
+
+// sendPicture puts a picture online, or takes it down if it's empty.
+func (a *app) sendPicture(b64 string) error {
+	a.cloudMu.Lock()
+	defer a.cloudMu.Unlock()
+	tok, e := a.cloudToken()
+	if e != nil {
+		return e
+	}
+	body := map[string]string{"action": "upload", "image": b64}
+	if b64 == "" {
+		body = map[string]string{"action": "remove"}
+	}
+	var r struct{ Pic string }
+	if _, e := cloud("POST", "/functions/v1/picture", tok, body, &r); e != nil {
+		return e
+	}
+	a.mu.Lock()
+	a.mk.Look.Custom = picURL(r.Pic)
+	a.mu.Unlock()
+	return nil
+}
 
 var picRe = regexp.MustCompile(`^data:image/(png|jpeg|webp);base64,([A-Za-z0-9+/]+=*)$`)
 
 func (a *app) picFile() string { return filepath.Join(filepath.Dir(a.path), "picture.txt") }
 
 func (a *app) setPicture(s string) error {
+	a.mu.Lock()
+	on := a.me.UID != ""
+	a.mu.Unlock()
 	if s == "" {
+		if on {
+			if e := a.sendPicture(""); e != nil {
+				return e
+			}
+		}
 		os.Remove(a.picFile())
 	} else {
 		m := picRe.FindStringSubmatch(s)
@@ -250,6 +297,14 @@ func (a *app) setPicture(s string) error {
 		b, e := base64.StdEncoding.DecodeString(m[2])
 		if e != nil || !strings.HasPrefix(http.DetectContentType(b), "image/"+m[1]) {
 			return errors.New("That picture didn't load")
+		}
+		if on {
+			if m[1] != "jpeg" {
+				return errors.New("That picture didn't load")
+			}
+			if e := a.sendPicture(m[2]); e != nil {
+				return e
+			}
 		}
 		if os.WriteFile(a.picFile(), []byte(s), 0o600) != nil {
 			return errors.New("Couldn't save your picture")
@@ -276,7 +331,19 @@ func (a *app) marketAction(q request) (bool, error) {
 	case "report":
 		return true, a.rpc("report", map[string]string{"who": q.ID, "why": q.Code}, nil)
 	case "mod":
-		return true, a.rpc("mod_act", map[string]string{"who": q.ID, "act": q.Code}, nil)
+		if e := a.rpc("mod_act", map[string]string{"who": q.ID, "act": q.Code}, nil); e != nil {
+			return true, e
+		}
+		if q.Code == "pic" || q.Code == "day" || q.Code == "week" || q.Code == "ban" {
+			a.cloudMu.Lock()
+			defer a.cloudMu.Unlock()
+			tok, e := a.cloudToken()
+			if e == nil {
+				_, e = cloud("POST", "/functions/v1/picture", tok, map[string]string{"action": "purge", "who": q.ID}, nil)
+			}
+			return true, e
+		}
+		return true, nil
 	case "site":
 		u, e := url.Parse("https://www.roblox.com/users/" + url.PathEscape(q.ID) + "/profile")
 		if e != nil || !regexp.MustCompile(`^\d{1,15}$`).MatchString(q.ID) {

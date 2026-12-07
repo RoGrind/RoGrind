@@ -756,7 +756,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -860,7 +860,7 @@ func (a *app) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com "+cloudURL+"/storage/; frame-ancestors 'none'")
 		m.ServeHTTP(w, r)
 	})
 }
