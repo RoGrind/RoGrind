@@ -10,7 +10,7 @@ jobs:
         run: |
           function Show($t){ Write-Host "== $t"; Get-CimInstance Win32_Process | ?{ $_.Name -like 'rogrind*' -or ($_.Name -match 'msedge|chrome' -and $_.CommandLine -match '--app=') } | %{ Write-Host $_.ProcessId $_.Name ($_.CommandLine -replace '#\w+','#T') }; Get-Process | ?{$_.MainWindowTitle} | %{ Write-Host "  window:" $_.ProcessName "|" $_.MainWindowTitle } ; $d="$env:LOCALAPPDATA\Programs\RoGrind"; dir $d -ea 0 | %{ Write-Host "  file:" $_.Name $_.Length (Get-FileHash $_.FullName).Hash.Substring(0,8) } ; try { $h=(iwr http://127.0.0.1:47823/ -TimeoutSec 5).Content; Write-Host "  page: new design =" ($h -match 'data-p="requests"') } catch { Write-Host "  page: $_" } }
           iwr https://github.com/RoGrind/RoGrind/releases/download/v1.3.1/RoGrind-Setup.exe -OutFile RoGrind-Setup.exe
-          Start-Process ./RoGrind-Setup.exe -ArgumentList '--install','--silent' -Wait
+          Start-Process ./RoGrind-Setup.exe -ArgumentList '--install','--silent'
           sleep 15; Show 'installed'
           $c=(Get-CimInstance Win32_Process | ?{ $_.CommandLine -match '--app=http://127' }|select -First 1).CommandLine
           if($c -notmatch '#(\w+)'){ Write-Host 'NO TOKEN'; exit 1 }; $tok=$Matches[1]
