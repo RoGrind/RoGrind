@@ -202,6 +202,61 @@ func TestLiveAccounts(t *testing.T) {
 	if e := b.pull(); e != nil || len(b.d.Timers) != 1 {
 		t.Fatal("pull: ", e)
 	}
+	// market, bios, reports
+	if e := a.loadMarket(); e != nil || len(a.mk.Items) < 20 {
+		t.Error("market: ", e)
+	}
+	time.Sleep(2 * time.Second)
+	if e := a.checkIn(); e != nil || a.mk.Coins < 50 || a.mk.Coins > 60 {
+		t.Error("coins: ", e, a.mk.Coins)
+	}
+	had := a.mk.Coins
+	if a.checkIn(); a.mk.Coins != had {
+		t.Error("SECURITY: coins for checking in twice")
+	}
+	if e := a.buy("crown"); e == nil || !strings.Contains(e.Error(), "more coins") {
+		t.Error("SECURITY: bought without coins: ", e)
+	}
+	if e := a.equip("crown", true); e == nil {
+		t.Error("SECURITY: wore something it doesn't own")
+	}
+	for _, x := range []string{"f u c k", "go to evil.com", "call 555 123 4567", "add me on discord", "sh1t", "nig" + "ger"} {
+		if a.setBio(x) == nil {
+			t.Error("SECURITY: bio allowed: ", x)
+		}
+	}
+	if e := a.setBio("I grind Bee Swarm and I'm class of the assassins."); e != nil {
+		t.Error("bio: ", e)
+	}
+	if e := a.rpc("report", map[string]string{"who": a.me.UID, "why": "bio"}, nil); e == nil {
+		t.Error("reported itself")
+	}
+	if e := a.rpc("mod_list", map[string]any{}, nil); e == nil || !strings.Contains(e.Error(), "owner") {
+		t.Error("SECURITY: read reports: ", e)
+	}
+	if e := a.rpc("mod_act", map[string]string{"who": a.me.UID, "act": "ban"}, nil); e == nil {
+		t.Error("SECURITY: moderated")
+	}
+	for _, x := range []map[string]any{{"coins": 9999}, {"deco": "crown"}, {"bio": "x"}, {"last_coin": nil}, {"suspended_until": nil}} {
+		if _, e := cloud("PATCH", "/rest/v1/profiles?id=eq."+a.me.UID, a.me.access, x, nil); e == nil {
+			t.Error("SECURITY: changed ", x)
+		}
+	}
+	for _, p := range []string{"profiles?select=coins", "profiles?select=suspended_until", "reports?select=*", "presence?select=*", "coin_days?select=*"} {
+		if _, e := cloud("GET", "/rest/v1/"+p, a.me.access, nil, nil); e == nil {
+			t.Error("SECURITY: read ", p)
+		}
+	}
+	if e := a.rpc("pay", map[string]any{"u": a.me.UID, "k": "x", "want": 9, "each": 9, "most": 99}, nil); e == nil {
+		t.Error("SECURITY: paid itself")
+	}
+	if _, e := cloud("POST", "/rest/v1/owned", a.me.access, map[string]any{"user_id": a.me.UID, "item": "crown"}, nil); e == nil {
+		t.Error("SECURITY: gave itself an item")
+	}
+	var c struct{ Online, Accounts int }
+	if _, e := cloud("POST", "/rest/v1/rpc/ping", "", map[string]string{"app": randomUUID()}, &c); e != nil || c.Online < 1 || c.Accounts < 1 {
+		t.Error("counts: ", e, c)
+	}
 	if l, e := a.players("robl"); e != nil || len(l) != 1 {
 		t.Error("find: ", e, l)
 	}

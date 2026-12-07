@@ -119,6 +119,7 @@ type Data struct {
 	Favs    []Fav             `json:"favs"`
 	Uni     map[int64]int64   `json:"uni"`
 	Accent  string            `json:"accent"`
+	Theme   string            `json:"theme"`
 	Profile Profile           `json:"profile"`
 	Break   float64           `json:"break"`
 }
@@ -150,6 +151,9 @@ type app struct {
 	me       session
 	cloudMu  sync.Mutex // one online thing at a time
 	trash    func()
+	mk       market
+	pic      string
+	picN     int
 	updating bool
 	since    int64 // when this session started
 }
@@ -670,6 +674,8 @@ func (a *app) do(q request) error {
 				a.d.Timers[i].Repeat = q.On
 			}
 		}
+	case "theme":
+		a.d.Theme = clip(q.Name, 12)
 	case "accent":
 		a.d.Accent = clip(q.Name, 10)
 	case "break":
@@ -750,7 +756,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "me": a.accountView(), "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -805,6 +811,22 @@ func (a *app) handler() http.Handler {
 		out := map[string]any{"games": l}
 		if e != nil {
 			out["error"] = e.Error()
+		}
+		json.NewEncoder(w).Encode(out)
+	}))
+	m.HandleFunc("GET /api/pic", auth(func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		p := a.pic
+		a.mu.Unlock()
+		json.NewEncoder(w).Encode(p)
+	}))
+	m.HandleFunc("GET /api/reports", auth(func(w http.ResponseWriter, r *http.Request) {
+		var l json.RawMessage
+		out := map[string]any{}
+		if e := a.rpc("mod_list", map[string]any{}, &l); e != nil {
+			out["error"] = e.Error()
+		} else {
+			out["list"] = l
 		}
 		json.NewEncoder(w).Encode(out)
 	}))
@@ -877,10 +899,14 @@ func main() {
 	a := &app{path: filepath.Join(dir, "data.json"), token: newID() + newID()}
 	a.load()
 	a.loadAccount()
+	if b, e := os.ReadFile(a.picFile()); e == nil && picRe.Match(b) {
+		a.pic, a.picN = string(b), 1
+	}
 	go http.Serve(ln, a.handler())
 	go func() { a.refreshList(); a.loadIcons() }()
 	go a.watch(logs)
 	go a.tick()
+	go a.marketLoop()
 	go a.syncLoop()
 	go a.liveLoop()
 	go a.updateLoop()

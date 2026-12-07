@@ -48,6 +48,9 @@ type account struct {
 	Rev      int64  `json:"rev"`
 	Hash     string `json:"hash"`
 	Saved    int64  `json:"saved"`
+	// what the server has already been told about, for coins
+	Counted              bool
+	Goals, Timers, Codes int64
 }
 
 // linkTry is someone proving a Roblox account is theirs.
@@ -126,9 +129,14 @@ func cloud(method, path, token string, body, out any) (int, error) {
 	}
 	if res.StatusCode/100 != 2 {
 		var x struct {
-			Error string `json:"error"`
+			Error   string `json:"error"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
 		}
 		json.Unmarshal(b, &x)
+		if strings.HasPrefix(path, "/rest/v1/rpc/") && x.Code == "P0001" {
+			return res.StatusCode, errors.New(x.Message)
+		}
 		if strings.HasPrefix(path, "/functions/") && x.Error != "" {
 			return res.StatusCode, errors.New(x.Error)
 		}
@@ -275,6 +283,7 @@ func (a *app) signInID(id int64, name, pass string) error {
 		return e
 	}
 	a.linkRoblox(name)
+	go func() { a.loadMarket(); a.checkIn() }()
 	a.syncNow(false) // the sign-in worked either way; problems show in settings
 	return nil
 }
@@ -283,6 +292,7 @@ func (a *app) signOut() {
 	a.mu.Lock()
 	tok := a.me.access
 	a.me = session{gen: a.me.gen + 1}
+	a.mk.Owned, a.mk.Look, a.mk.Coins = nil, Look{}, 0
 	os.Remove(a.accountFile())
 	a.mu.Unlock()
 	if tok != "" {
@@ -466,6 +476,10 @@ type player2 struct {
 	Badges   int    `json:"badges"`
 	Verified bool   `json:"verified"`
 	Owner    bool   `json:"owner"`
+	Roblox   int64  `json:"roblox_id"`
+	Seen     string `json:"last_seen"`
+	Look
+	Pic string `json:"pic"`
 }
 
 func (a *app) players(q string) ([]player2, error) {
@@ -475,7 +489,7 @@ func (a *app) players(q string) ([]player2, error) {
 	if e != nil {
 		return nil, e
 	}
-	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner&visible=is.true&order=level.desc,hours.desc&limit=24"
+	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner,roblox_id,last_seen,bio,deco,effect,name_style,bg&visible=is.true&order=level.desc,hours.desc&limit=30"
 	if q = strings.TrimPrefix(strings.TrimSpace(q), "@"); q != "" {
 		if !regexp.MustCompile(`^\w{1,20}$`).MatchString(q) {
 			return []player2{}, nil
@@ -483,8 +497,35 @@ func (a *app) players(q string) ([]player2, error) {
 		path += "&username=ilike." + url.QueryEscape(strings.ReplaceAll(q, "_", `\_`)+"*")
 	}
 	out := []player2{}
-	_, e = cloud("GET", path, tok, nil, &out)
-	return out, e
+	if _, e = cloud("GET", path, tok, nil, &out); e != nil {
+		return out, e
+	}
+	// pictures come from Roblox, which checks them
+	var ids []int64
+	for _, p := range out {
+		if p.Roblox > 0 {
+			ids = append(ids, p.Roblox)
+		}
+	}
+	pics := map[int64]string{}
+	chunks(ids, 50, func(s string) {
+		var r struct {
+			Data []struct {
+				ID  int64  `json:"targetId"`
+				URL string `json:"imageUrl"`
+			} `json:"data"`
+		}
+		getJSON("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&userIds="+s, &r)
+		for _, d := range r.Data {
+			if rbxImage(d.URL) {
+				pics[d.ID] = d.URL
+			}
+		}
+	})
+	for i := range out {
+		out[i].Pic = pics[out[i].Roblox]
+	}
+	return out, nil
 }
 
 func (a *app) setVisible(on bool) error {
@@ -573,6 +614,9 @@ func (a *app) linkRoblox(name string) error {
 
 // account handles actions that talk to the internet, so they can't hold the lock.
 func (a *app) account(q request) (bool, error) {
+	if done, e := a.marketAction(q); done {
+		return true, e
+	}
 	name := strings.TrimPrefix(strings.TrimSpace(q.Name), "@")
 	switch q.Do {
 	case "signIn":
