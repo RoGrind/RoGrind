@@ -479,7 +479,7 @@ type player2 struct {
 	Roblox   int64  `json:"roblox_id"`
 	Seen     string `json:"last_seen"`
 	Look
-	Pic string `json:"pic"`
+	Pic string `json:"show"`
 }
 
 func (a *app) players(q string) ([]player2, error) {
@@ -489,7 +489,7 @@ func (a *app) players(q string) ([]player2, error) {
 	if e != nil {
 		return nil, e
 	}
-	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner,roblox_id,last_seen,bio,deco,effect,name_style,bg&visible=is.true&order=level.desc,hours.desc&limit=30"
+	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner,roblox_id,last_seen,bio,deco,effect,name_style,bg,pic&visible=is.true&order=level.desc,hours.desc&limit=30"
 	if q = strings.TrimPrefix(strings.TrimSpace(q), "@"); q != "" {
 		if !regexp.MustCompile(`^\w{1,20}$`).MatchString(q) {
 			return []player2{}, nil
@@ -500,7 +500,7 @@ func (a *app) players(q string) ([]player2, error) {
 	if _, e = cloud("GET", path, tok, nil, &out); e != nil {
 		return out, e
 	}
-	// pictures come from Roblox, which checks them
+	// without a picture of their own, use their Roblox one
 	var ids []int64
 	for _, p := range out {
 		if p.Roblox > 0 {
@@ -524,6 +524,9 @@ func (a *app) players(q string) ([]player2, error) {
 	})
 	for i := range out {
 		out[i].Pic = pics[out[i].Roblox]
+		if u := picURL(out[i].Custom); u != "" {
+			out[i].Pic = u
+		}
 	}
 	return out, nil
 }

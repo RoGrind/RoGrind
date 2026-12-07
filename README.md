@@ -59,7 +59,7 @@ Yes, they can. Some games ban macros and Roblox could act on accounts too. Check
 - If you connect your phone, alert text goes through ntfy.sh. Anyone who knows your private alert name can read it.
 - Accounts are optional. Your Roblox username is your account: you prove it's yours by putting a message in your Roblox bio, then make a RoGrind password. RoGrind never asks for your Roblox password. Accounts and online saves (timers, goals, macros, favorites, stats and profile) are kept on Supabase. Other signed-in players can see your Roblox username, level, hours, streak and badges unless you hide yourself. Your bio and market items show too. You can delete your account in Settings.
 - While it's open, RoGrind counts itself as online using a random ID that changes every launch. If you're signed in, it also tells the server you're active so you earn coins.
-- A picture you upload stays on your PC.
+- If you're signed in, a picture you upload is public. It goes through an automatic nudity check first ([nsfwjs](https://github.com/infinitered/nsfwjs), MIT license).
 - If you add a Roblox username, it's only used to look up your public name and picture.
 - Everything else stays in `%LOCALAPPDATA%\RoGrind`.
 - Only listens to keys while you're recording, and only keeps the ones pressed in Roblox. Don't type anything private while recording.

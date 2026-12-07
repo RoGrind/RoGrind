@@ -1,8 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -252,6 +257,43 @@ func TestLiveAccounts(t *testing.T) {
 	}
 	if _, e := cloud("POST", "/rest/v1/owned", a.me.access, map[string]any{"user_id": a.me.UID, "item": "crown"}, nil); e == nil {
 		t.Error("SECURITY: gave itself an item")
+	}
+	// pictures
+	img := image.NewRGBA(image.Rect(0, 0, 256, 256))
+	for i := 0; i < 256*256; i++ {
+		img.Set(i%256, i/256, color.RGBA{uint8(i), uint8(i / 256), 120, 255})
+	}
+	var jb bytes.Buffer
+	jpeg.Encode(&jb, img, nil)
+	if e := a.setPicture("data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(jb.Bytes())); e != nil || a.mk.Look.Custom == "" {
+		t.Fatal("picture: ", e)
+	}
+	pu := a.mk.Look.Custom
+	if r, e := web.Get(pu); e != nil || r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/jpeg" {
+		t.Error("picture isn't public: ", e, r)
+	}
+	if l, e := a.players("robl"); e != nil || len(l) != 1 || l[0].Pic != pu {
+		t.Error("others can't see it: ", e, l)
+	}
+	for _, x := range []string{"PGh0bWw+", base64.StdEncoding.EncodeToString(append([]byte{0xff, 0xd8, 0xff}, "junk"...))} {
+		if a.sendPicture(x) == nil {
+			t.Error("SECURITY: took a bad file")
+		}
+	}
+	if c, e := cloud("POST", "/functions/v1/picture", "", map[string]string{"action": "upload"}, nil); e == nil || c != 401 {
+		t.Error("SECURITY: picture without sign-in", c)
+	}
+	if c, e := cloud("POST", "/functions/v1/picture", a.me.access, map[string]string{"action": "purge", "who": a.me.UID}, nil); e == nil || c != 403 {
+		t.Error("SECURITY: purged", c)
+	}
+	if _, e := cloud("POST", "/storage/v1/object/avatars/"+a.me.UID+"/x.jpg", a.me.access, "x", nil); e == nil {
+		t.Error("SECURITY: skipped the picture check")
+	}
+	if _, e := cloud("PATCH", "/rest/v1/profiles?id=eq."+a.me.UID, a.me.access, map[string]any{"pic": "x"}, nil); e == nil {
+		t.Error("SECURITY: set its own picture path")
+	}
+	if e := a.setPicture(""); e != nil || a.mk.Look.Custom != "" {
+		t.Error("remove: ", e)
 	}
 	var c struct{ Online, Accounts int }
 	if _, e := cloud("POST", "/rest/v1/rpc/ping", "", map[string]string{"app": randomUUID()}, &c); e != nil || c.Online < 1 || c.Accounts < 1 {
