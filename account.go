@@ -18,8 +18,9 @@ import (
 	"time"
 )
 
-// RoGrind accounts are optional. They're a username and password, no email.
-// Supabase stores and checks the password; RoGrind never saves it.
+// Accounts are optional. Your Roblox account is your RoGrind account: you prove it's yours by
+// putting a message in your Roblox bio, then pick a RoGrind password. Supabase stores and
+// checks that password; RoGrind never saves it, and never sees your Roblox password.
 
 var (
 	cloudURL = "https://bkqosppdcyycvwgpomvd.supabase.co"
@@ -43,9 +44,19 @@ type account struct {
 	Username string `json:"username"`
 	Verified bool   `json:"verified"`
 	Hidden   bool   `json:"hidden"`
+	Owner    bool   `json:"owner"`
 	Rev      int64  `json:"rev"`
 	Hash     string `json:"hash"`
 	Saved    int64  `json:"saved"`
+}
+
+// linkTry is someone proving a Roblox account is theirs.
+type linkTry struct {
+	Claim  string `json:"claim"`
+	Phrase string `json:"phrase"`
+	Name   string `json:"name"`
+	ID     int64  `json:"id"`
+	Proven bool   `json:"proven"`
 }
 
 type session struct {
@@ -56,7 +67,7 @@ type session struct {
 	conflict bool // there's an online save this PC hasn't seen
 	busy     bool
 	msg      string
-	recovery string // shown once, until dismissed
+	link     linkTry
 }
 
 func (a *app) accountFile() string { return filepath.Join(filepath.Dir(a.path), "account.json") }
@@ -77,7 +88,7 @@ func (a *app) saveAccount() {
 func (a *app) accountView() map[string]any {
 	m := &a.me
 	return map[string]any{"on": m.UID != "", "uid": m.UID, "username": m.Username, "verified": m.UID != "" && m.Verified, "hidden": m.Hidden, "saved": m.Saved,
-		"conflict": m.conflict, "busy": m.busy, "msg": m.msg, "recovery": m.recovery}
+		"conflict": m.conflict, "busy": m.busy, "msg": m.msg, "link": map[string]any{"phrase": m.link.Phrase, "name": m.link.Name, "proven": m.link.Proven}, "owner": m.UID != "" && m.Owner}
 }
 
 var (
@@ -184,45 +195,69 @@ func (a *app) cloudToken() (string, error) {
 	return t.Access, a.keep(t)
 }
 
-var userRe = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
-
-func (a *app) signUp(name, pass string) error {
-	var r struct {
-		Recovery string `json:"recovery"`
-	}
-	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "signup", "username": name, "password": pass}, &r); e != nil {
+// claimStart gets a message to put in a Roblox bio.
+func (a *app) claimStart(name string) error {
+	var l linkTry
+	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "start", "name": name}, &l); e != nil {
 		return e
 	}
 	a.mu.Lock()
-	a.me.recovery = r.Recovery // keep this even if the next step fails
+	a.me.link = linkTry{Claim: l.Claim, Phrase: l.Phrase, Name: l.Name, ID: l.ID}
 	a.mu.Unlock()
-	return a.signIn(name, pass)
+	return nil
 }
 
-func (a *app) resetPassword(name, code, pass string) error {
-	var r struct {
-		Recovery string `json:"recovery"`
-	}
-	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "reset", "username": name, "code": code, "password": pass}, &r); e != nil {
+func (a *app) claimCheck() error {
+	a.mu.Lock()
+	l := a.me.link
+	a.mu.Unlock()
+	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "check", "claim": l.Claim}, nil); e != nil {
 		return e
 	}
 	a.mu.Lock()
-	a.me.recovery = r.Recovery
+	if a.me.link.Claim == l.Claim {
+		a.me.link.Proven = true
+	}
 	a.mu.Unlock()
-	return a.signIn(name, pass)
+	return nil
 }
+
+// claimFinish makes the account, or sets a new password if there already is one.
+func (a *app) claimFinish(pass string) error {
+	a.mu.Lock()
+	l := a.me.link
+	a.mu.Unlock()
+	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "finish", "claim": l.Claim, "password": pass}, nil); e != nil {
+		return e
+	}
+	a.mu.Lock()
+	a.me.link = linkTry{}
+	a.mu.Unlock()
+	return a.signInID(l.ID, l.Name, pass)
+}
+
+var errNoMatch = errors.New("That username and password don't match")
 
 func (a *app) signIn(name, pass string) error {
-	if !userRe.MatchString(name) || pass == "" {
-		return errors.New("That username and password don't match")
+	if !rbxName.MatchString(name) || pass == "" {
+		return errNoMatch
 	}
+	id, real, e := robloxUser(name)
+	if e != nil {
+		return e
+	}
+	return a.signInID(id, real, pass)
+}
+
+// signInID signs in by Roblox ID, which stays the same if the name changes.
+func (a *app) signInID(id int64, name, pass string) error {
 	a.cloudMu.Lock()
 	defer a.cloudMu.Unlock()
 	var t tokens
-	if code, e := cloud("POST", "/auth/v1/token?grant_type=password", "", map[string]string{"email": strings.ToLower(name) + "@players.rogrind.invalid", "password": pass}, &t); e != nil {
+	if code, e := cloud("POST", "/auth/v1/token?grant_type=password", "", map[string]string{"email": fmt.Sprintf("rbx_%d@players.rogrind.invalid", id), "password": pass}, &t); e != nil {
 		switch code {
 		case 400, 401, 403, 422:
-			return errors.New("That username and password don't match")
+			return errNoMatch
 		case 429:
 			return errors.New("Too many tries. Wait a minute and try again")
 		}
@@ -232,14 +267,14 @@ func (a *app) signIn(name, pass string) error {
 		return errOffline
 	}
 	a.mu.Lock()
-	rec := a.me.recovery
-	a.me = session{gen: a.me.gen + 1, recovery: rec}
+	a.me = session{gen: a.me.gen + 1}
 	a.me.Username = name
 	e := a.keep(t)
 	a.mu.Unlock()
 	if e != nil {
 		return e
 	}
+	a.linkRoblox(name)
 	a.syncNow(false) // the sign-in worked either way; problems show in settings
 	return nil
 }
@@ -355,8 +390,9 @@ func (a *app) push(force bool) error {
 		Username string `json:"username"`
 		Verified bool   `json:"verified"`
 		Visible  bool   `json:"visible"`
+		Owner    bool   `json:"owner"`
 	}
-	cloud("PATCH", "/rest/v1/profiles?select=username,verified,visible&id=eq."+uid, tok, pub, &me)
+	cloud("PATCH", "/rest/v1/profiles?select=username,verified,visible,owner&id=eq."+uid, tok, pub, &me)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.me.UID != uid {
@@ -364,6 +400,7 @@ func (a *app) push(force bool) error {
 	}
 	if len(me) == 1 {
 		a.me.Username, a.me.Verified, a.me.Hidden = me[0].Username, me[0].Verified, !me[0].Visible
+		a.me.Owner = me[0].Owner
 	}
 	if len(got) == 1 {
 		a.me.Rev, a.me.Hash, a.me.Saved, a.me.conflict = got[0].Rev, hash, time.Now().Unix(), false
@@ -428,6 +465,7 @@ type player2 struct {
 	Streak   int    `json:"streak"`
 	Badges   int    `json:"badges"`
 	Verified bool   `json:"verified"`
+	Owner    bool   `json:"owner"`
 }
 
 func (a *app) players(q string) ([]player2, error) {
@@ -437,7 +475,7 @@ func (a *app) players(q string) ([]player2, error) {
 	if e != nil {
 		return nil, e
 	}
-	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified&visible=is.true&order=level.desc,hours.desc&limit=24"
+	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner&visible=is.true&order=level.desc,hours.desc&limit=24"
 	if q = strings.TrimPrefix(strings.TrimSpace(q), "@"); q != "" {
 		if !regexp.MustCompile(`^\w{1,20}$`).MatchString(q) {
 			return []player2{}, nil
@@ -473,6 +511,30 @@ func (a *app) setVisible(on bool) error {
 
 var rbxName = regexp.MustCompile(`^\w{3,20}$`)
 
+var usersURL = "https://users.roblox.com"
+
+func robloxUser(name string) (int64, string, error) {
+	var u struct {
+		Data []struct {
+			ID   int64  `json:"id"`
+			Name string `json:"name"`
+		} `json:"data"`
+	}
+	b, _ := json.Marshal(map[string]any{"usernames": []string{name}, "excludeBannedUsers": true})
+	r, e := web.Post(usersURL+"/v1/usernames/users", "application/json", bytes.NewReader(b))
+	if e != nil {
+		return 0, "", errors.New("Couldn't reach Roblox. Try again")
+	}
+	defer r.Body.Close()
+	if json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&u) != nil {
+		return 0, "", errors.New("Couldn't reach Roblox. Try again")
+	}
+	if len(u.Data) == 0 {
+		return 0, "", errors.New("Roblox doesn't have a player with that name")
+	}
+	return u.Data[0].ID, u.Data[0].Name, nil
+}
+
 func (a *app) linkRoblox(name string) error {
 	name = strings.TrimPrefix(strings.TrimSpace(name), "@")
 	if name == "" {
@@ -485,34 +547,20 @@ func (a *app) linkRoblox(name string) error {
 	if !rbxName.MatchString(name) {
 		return errors.New("That isn't a Roblox username")
 	}
-	var u struct {
-		Data []struct {
-			ID   int64  `json:"id"`
-			Name string `json:"name"`
-		} `json:"data"`
-	}
-	b, _ := json.Marshal(map[string]any{"usernames": []string{name}, "excludeBannedUsers": true})
-	r, e := web.Post("https://users.roblox.com/v1/usernames/users", "application/json", bytes.NewReader(b))
+	id, real, e := robloxUser(name)
 	if e != nil {
-		return errors.New("Couldn't reach Roblox. Try again")
-	}
-	defer r.Body.Close()
-	if json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&u) != nil {
-		return errors.New("Couldn't reach Roblox. Try again")
-	}
-	if len(u.Data) == 0 {
-		return errors.New("Roblox doesn't have a player with that name")
+		return e
 	}
 	var t struct {
 		Data []struct {
 			URL string `json:"imageUrl"`
 		} `json:"data"`
 	}
-	getJSON(fmt.Sprintf("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&userIds=%d", u.Data[0].ID), &t)
+	getJSON(fmt.Sprintf("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&userIds=%d", id), &t)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	p := &a.d.Profile
-	p.Roblox, p.RobloxID, p.Avatar = u.Data[0].Name, u.Data[0].ID, ""
+	p.Roblox, p.RobloxID, p.Avatar = real, id, ""
 	if len(t.Data) > 0 && rbxImage(t.Data[0].URL) {
 		p.Avatar = t.Data[0].URL
 	}
@@ -527,20 +575,27 @@ func (a *app) linkRoblox(name string) error {
 func (a *app) account(q request) (bool, error) {
 	name := strings.TrimPrefix(strings.TrimSpace(q.Name), "@")
 	switch q.Do {
-	case "signUp":
-		return true, a.signUp(name, q.Password)
 	case "signIn":
 		return true, a.signIn(name, q.Password)
-	case "reset":
-		return true, a.resetPassword(name, q.Code, q.Password)
+	case "claimStart":
+		return true, a.claimStart(name)
+	case "claimCheck":
+		return true, a.claimCheck()
+	case "claimFinish":
+		return true, a.claimFinish(q.Password)
+	case "claimCancel":
+		a.mu.Lock()
+		a.me.link = linkTry{}
+		a.mu.Unlock()
+	case "claimOpen":
+		a.mu.Lock()
+		id := a.me.link.ID
+		a.mu.Unlock()
+		openLink(fmt.Sprintf("https://www.roblox.com/users/%d/profile", id))
 	case "signOut":
 		a.signOut()
 	case "deleteAccount":
 		return true, a.deleteAccount(name)
-	case "gotCode":
-		a.mu.Lock()
-		a.me.recovery = ""
-		a.mu.Unlock()
 	case "visible":
 		return true, a.setVisible(q.On)
 	case "sync":
