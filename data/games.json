@@ -1700,9 +1700,5 @@
    "loops": 0,
    "steps": "key SPACE\nwait 240000"
   }
- ],
- "verified": [
-  366221557
- ],
- "client": ""
+ ]
 }

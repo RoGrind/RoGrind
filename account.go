@@ -14,18 +14,16 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 )
 
-// Signing in is optional. It uses GitHub, and saves your stuff to a secret
-// gist on your own GitHub account, so RoGrind doesn't run a server.
+// RoGrind accounts are optional. They're a username and password, no email.
+// Supabase stores and checks the password; RoGrind never saves it.
 
 var (
-	ghAPI    = "https://api.github.com"
-	ghSite   = "https://github.com"
-	saveName = "rogrind-save.json"
+	cloudURL = "https://bkqosppdcyycvwgpomvd.supabase.co"
+	cloudKey = "sb_publishable_s7C-GRYNuym2RT0HPn_Qtg_P7jlqPdg" // meant to be public
 )
 
 type Profile struct {
@@ -38,25 +36,27 @@ type Profile struct {
 	Ready    bool   `json:"ready"` // finished or skipped the welcome
 }
 
-// account lives in its own file so backups and cloud saves never include it.
+// account lives in its own file so backups and online saves never include it.
 type account struct {
-	Token  string `json:"token"` // locked to this Windows user
-	ID     int64  `json:"id"`
-	Login  string `json:"login"`
-	Avatar string `json:"avatar"`
-	Gist   string `json:"gist"`
-	Rev    string `json:"rev"`
-	Hash   string `json:"hash"`
-	Saved  int64  `json:"saved"`
+	Refresh  string `json:"refresh"` // locked to this Windows user
+	UID      string `json:"uid"`
+	Username string `json:"username"`
+	Verified bool   `json:"verified"`
+	Hidden   bool   `json:"hidden"`
+	Rev      int64  `json:"rev"`
+	Hash     string `json:"hash"`
+	Saved    int64  `json:"saved"`
 }
 
 type session struct {
 	account
-	code     string // shown while signing in
-	try      int
-	conflict bool // the cloud has a save this PC hasn't seen
+	access   string
+	expires  time.Time
+	gen      int
+	conflict bool // there's an online save this PC hasn't seen
 	busy     bool
 	msg      string
+	recovery string // shown once, until dismissed
 }
 
 func (a *app) accountFile() string { return filepath.Join(filepath.Dir(a.path), "account.json") }
@@ -69,226 +69,214 @@ func (a *app) loadAccount() {
 
 func (a *app) saveAccount() {
 	b, _ := json.Marshal(a.me.account)
-	os.WriteFile(a.accountFile(), b, 0o600)
+	if os.WriteFile(a.accountFile()+".tmp", b, 0o600) == nil {
+		os.Rename(a.accountFile()+".tmp", a.accountFile())
+	}
 }
 
 func (a *app) accountView() map[string]any {
 	m := &a.me
-	return map[string]any{"on": m.Login != "", "login": m.Login, "avatar": m.Avatar, "saved": m.Saved, "code": m.code, "conflict": m.conflict, "busy": m.busy,
-		"msg": m.msg, "ready": a.list.Client != "", "verified": m.ID != 0 && slices.Contains(a.list.Verified, m.ID)}
+	return map[string]any{"on": m.UID != "", "uid": m.UID, "username": m.Username, "verified": m.UID != "" && m.Verified, "hidden": m.Hidden, "saved": m.Saved,
+		"conflict": m.conflict, "busy": m.busy, "msg": m.msg, "recovery": m.recovery}
 }
 
-var errSignedOut = errors.New("Your sign-in ended. Sign in again")
+var (
+	errSignedOut = errors.New("Your sign-in ended. Sign in again")
+	errOffline   = errors.New("Couldn't reach RoGrind online. Check your internet and try again")
+)
 
-func gh(method, u, token string, body, out any) error {
+// cloud calls Supabase. It returns the status so callers can tell refusals from outages.
+func cloud(method, path, token string, body, out any) (int, error) {
 	var rd io.Reader
 	if body != nil {
 		b, _ := json.Marshal(body)
 		rd = bytes.NewReader(b)
 	}
-	r, e := http.NewRequest(method, u, rd)
+	r, e := http.NewRequest(method, cloudURL+path, rd)
 	if e != nil {
-		return e
+		return 0, e
 	}
-	r.Header.Set("Accept", "application/vnd.github+json")
-	r.Header.Set("Authorization", "Bearer "+token)
+	r.Header.Set("apikey", cloudKey)
+	r.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if strings.HasPrefix(path, "/rest/") && method != "GET" {
+		r.Header.Set("Prefer", "return=representation")
+	}
 	res, e := web.Do(r)
 	if e != nil {
-		return e
+		return 0, errOffline
 	}
 	defer res.Body.Close()
-	if res.StatusCode == 401 {
-		return errSignedOut
+	b, e := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+	if e != nil {
+		return 0, errOffline
 	}
 	if res.StatusCode/100 != 2 {
-		return fmt.Errorf("GitHub said %s", res.Status)
-	}
-	if out == nil {
-		return nil
-	}
-	return json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(out)
-}
-
-func postForm(u string, v url.Values, out any) error {
-	r, e := http.NewRequest("POST", u, strings.NewReader(v.Encode()))
-	if e != nil {
-		return e
-	}
-	r.Header.Set("Accept", "application/json")
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	res, e := web.Do(r)
-	if e != nil {
-		return e
-	}
-	defer res.Body.Close()
-	return json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(out)
-}
-
-func (a *app) signIn() error {
-	a.mu.Lock()
-	client := a.list.Client
-	a.me.try++
-	try := a.me.try
-	a.mu.Unlock()
-	if client == "" {
-		return errors.New("Sign-in isn't turned on yet")
-	}
-	var d struct {
-		Device   string `json:"device_code"`
-		Code     string `json:"user_code"`
-		Expires  int    `json:"expires_in"`
-		Interval int    `json:"interval"`
-	}
-	if postForm(ghSite+"/login/device/code", url.Values{"client_id": {client}, "scope": {"gist"}}, &d) != nil || d.Code == "" {
-		return errors.New("Couldn't reach GitHub. Try again")
-	}
-	a.mu.Lock()
-	a.me.code, a.me.msg = d.Code, ""
-	a.mu.Unlock()
-	openLink(ghSite + "/login/device")
-	go func() {
-		e := a.waitForSignIn(client, d.Device, try, time.Duration(max(1, d.Interval))*time.Second, time.Now().Add(time.Duration(d.Expires)*time.Second))
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		if a.me.try == try {
-			a.me.code = ""
-			if e != nil {
-				a.me.msg = e.Error()
-			}
-		}
-	}()
-	return nil
-}
-
-func (a *app) waitForSignIn(client, device string, try int, every time.Duration, until time.Time) error {
-	for time.Now().Before(until) {
-		time.Sleep(every)
-		a.mu.Lock()
-		old := a.me.try != try
-		a.mu.Unlock()
-		if old {
-			return nil
-		}
-		var t struct {
-			Token string `json:"access_token"`
+		var x struct {
 			Error string `json:"error"`
 		}
-		if postForm(ghSite+"/login/oauth/access_token", url.Values{"client_id": {client}, "device_code": {device}, "grant_type": {"urn:ietf:params:oauth:grant-type:device_code"}}, &t) != nil {
-			continue
+		json.Unmarshal(b, &x)
+		if strings.HasPrefix(path, "/functions/") && x.Error != "" {
+			return res.StatusCode, errors.New(x.Error)
 		}
-		switch {
-		case t.Token != "":
-			return a.signedIn(t.Token, try)
-		case t.Error == "slow_down":
-			every += 5 * time.Second
-		case t.Error == "authorization_pending":
-		case t.Error == "access_denied":
-			return errors.New("You canceled the sign-in")
-		default:
-			return errors.New("That sign-in didn't work. Try again")
-		}
+		return res.StatusCode, errOffline
 	}
-	return errors.New("The code ran out. Try again")
+	if out != nil && json.Unmarshal(b, out) != nil {
+		return 0, errOffline
+	}
+	return res.StatusCode, nil
 }
 
-func (a *app) signedIn(token string, try int) error {
-	var u struct {
-		ID     int64  `json:"id"`
-		Login  string `json:"login"`
-		Avatar string `json:"avatar_url"`
-	}
-	if e := gh("GET", ghAPI+"/user", token, nil, &u); e != nil || u.ID == 0 {
-		return errors.New("Couldn't finish signing in. Try again")
-	}
-	b, e := seal([]byte(token))
+type tokens struct {
+	Access  string `json:"access_token"`
+	Refresh string `json:"refresh_token"`
+	Expires int    `json:"expires_in"`
+	User    struct {
+		ID string `json:"id"`
+	} `json:"user"`
+}
+
+// keep stores new tokens. a.mu must be held.
+func (a *app) keep(t tokens) error {
+	b, e := seal([]byte(t.Refresh))
 	if e != nil {
 		return errors.New("Windows couldn't store your sign-in safely")
 	}
-	if p, e := url.Parse(u.Avatar); e != nil || p.Host != "avatars.githubusercontent.com" {
-		u.Avatar = ""
-	}
-	a.mu.Lock()
-	if a.me.try != try {
-		a.mu.Unlock()
-		return nil
-	}
-	a.me.account = account{Token: base64.StdEncoding.EncodeToString(b), ID: u.ID, Login: u.Login, Avatar: u.Avatar}
+	a.me.Refresh = base64.StdEncoding.EncodeToString(b)
+	a.me.access, a.me.expires = t.Access, time.Now().Add(time.Duration(t.Expires-60)*time.Second)
+	a.me.UID = t.User.ID
 	a.saveAccount()
-	a.mu.Unlock()
-	return a.sync(false)
+	return nil
 }
 
-func (a *app) signOut() {
-	a.mu.Lock()
-	a.me = session{try: a.me.try + 1}
-	os.Remove(a.accountFile())
-	a.mu.Unlock()
-}
-
-type gist struct {
-	ID    string `json:"id"`
-	Files map[string]struct {
-		Content   string `json:"content"`
-		Truncated bool   `json:"truncated"`
-	} `json:"files"`
-	History []struct {
-		Version string `json:"version"`
-	} `json:"history"`
-}
-
-func (g gist) rev() string {
-	if len(g.History) > 0 {
-		return g.History[0].Version
-	}
-	return ""
-}
-
+// cloudToken returns a working sign-in, renewing it when it's old. a.cloudMu must be held.
 func (a *app) cloudToken() (string, error) {
 	a.mu.Lock()
-	t := a.me.Token
+	m := a.me
 	a.mu.Unlock()
-	if t == "" {
+	if m.UID == "" {
 		return "", errors.New("Sign in first")
 	}
-	b, e := base64.StdEncoding.DecodeString(t)
+	if m.access != "" && time.Now().Before(m.expires) {
+		return m.access, nil
+	}
+	b, e := base64.StdEncoding.DecodeString(m.Refresh)
 	if e == nil {
 		b, e = unseal(b)
 	}
 	if e != nil {
 		return "", errSignedOut
 	}
-	return string(b), nil
-}
-
-var gistID = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
-
-func (a *app) cloudGist(tok string) (*gist, error) {
+	var t tokens
+	if code, e := cloud("POST", "/auth/v1/token?grant_type=refresh_token", "", map[string]string{"refresh_token": string(b)}, &t); e != nil {
+		if code == 400 || code == 401 || code == 403 {
+			return "", errSignedOut
+		}
+		return "", e
+	}
 	a.mu.Lock()
-	id := a.me.Gist
-	a.mu.Unlock()
-	if id == "" {
-		var all []gist
-		if e := gh("GET", ghAPI+"/gists?per_page=100", tok, nil, &all); e != nil {
-			return nil, e
-		}
-		for _, g := range all {
-			if _, ok := g.Files[saveName]; ok && gistID.MatchString(g.ID) {
-				id = g.ID
-				break
-			}
-		}
-		if id == "" {
-			return nil, nil
-		}
+	defer a.mu.Unlock()
+	if a.me.gen != m.gen {
+		return "", errSignedOut
 	}
-	var g gist
-	if e := gh("GET", ghAPI+"/gists/"+id, tok, nil, &g); e != nil {
-		return nil, e
-	}
-	return &g, nil
+	return t.Access, a.keep(t)
 }
 
-// snapshot is what goes to the cloud: everything but the private phone link.
+var userRe = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
+
+func (a *app) signUp(name, pass string) error {
+	var r struct {
+		Recovery string `json:"recovery"`
+	}
+	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "signup", "username": name, "password": pass}, &r); e != nil {
+		return e
+	}
+	a.mu.Lock()
+	a.me.recovery = r.Recovery // keep this even if the next step fails
+	a.mu.Unlock()
+	return a.signIn(name, pass)
+}
+
+func (a *app) resetPassword(name, code, pass string) error {
+	var r struct {
+		Recovery string `json:"recovery"`
+	}
+	if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": "reset", "username": name, "code": code, "password": pass}, &r); e != nil {
+		return e
+	}
+	a.mu.Lock()
+	a.me.recovery = r.Recovery
+	a.mu.Unlock()
+	return a.signIn(name, pass)
+}
+
+func (a *app) signIn(name, pass string) error {
+	if !userRe.MatchString(name) || pass == "" {
+		return errors.New("That username and password don't match")
+	}
+	a.cloudMu.Lock()
+	defer a.cloudMu.Unlock()
+	var t tokens
+	if code, e := cloud("POST", "/auth/v1/token?grant_type=password", "", map[string]string{"email": strings.ToLower(name) + "@players.rogrind.invalid", "password": pass}, &t); e != nil {
+		switch code {
+		case 400, 401, 403, 422:
+			return errors.New("That username and password don't match")
+		case 429:
+			return errors.New("Too many tries. Wait a minute and try again")
+		}
+		return e
+	}
+	if t.Access == "" || t.Refresh == "" || t.User.ID == "" {
+		return errOffline
+	}
+	a.mu.Lock()
+	rec := a.me.recovery
+	a.me = session{gen: a.me.gen + 1, recovery: rec}
+	a.me.Username = name
+	e := a.keep(t)
+	a.mu.Unlock()
+	if e != nil {
+		return e
+	}
+	a.syncNow(false) // the sign-in worked either way; problems show in settings
+	return nil
+}
+
+func (a *app) signOut() {
+	a.mu.Lock()
+	tok := a.me.access
+	a.me = session{gen: a.me.gen + 1}
+	os.Remove(a.accountFile())
+	a.mu.Unlock()
+	if tok != "" {
+		go cloud("POST", "/auth/v1/logout?scope=local", tok, nil, nil)
+	}
+}
+
+func (a *app) deleteAccount(name string) error {
+	a.cloudMu.Lock()
+	defer a.cloudMu.Unlock()
+	tok, e := a.cloudToken()
+	if e != nil {
+		return e
+	}
+	if _, e := cloud("POST", "/functions/v1/account", tok, map[string]string{"action": "delete", "username": name}, nil); e != nil {
+		return e
+	}
+	a.signOut()
+	return nil
+}
+
+// ---- online saves ----
+
+type cloudSave struct {
+	Rev  int64  `json:"rev"`
+	Data string `json:"data"`
+}
+
+// snapshot is what gets saved online: everything but the private phone link.
 func (a *app) snapshot() ([]byte, string) {
 	d := a.d
 	d.Phone = Phone{}
@@ -297,37 +285,30 @@ func (a *app) snapshot() ([]byte, string) {
 	return b, hex.EncodeToString(h[:])
 }
 
-// sync saves to the cloud. It won't write over a save this PC hasn't seen unless forced.
 func (a *app) sync(force bool) error {
-	a.mu.Lock()
-	if a.me.busy || a.me.Login == "" {
-		a.mu.Unlock()
-		return nil
-	}
-	a.me.busy = true
-	try := a.me.try
-	a.mu.Unlock()
-	e := a.push(force)
-	a.mu.Lock()
-	if a.me.try == try {
-		a.me.busy, a.me.msg = false, ""
-	}
-	a.mu.Unlock()
-	return a.syncErr(e)
+	a.cloudMu.Lock()
+	defer a.cloudMu.Unlock()
+	return a.syncNow(force)
 }
 
-func (a *app) syncErr(e error) error {
-	if e == nil {
-		return nil
-	}
+// syncNow saves online. It won't write over a save this PC hasn't seen unless forced. a.cloudMu must be held.
+func (a *app) syncNow(force bool) error {
+	a.mu.Lock()
+	a.me.busy = true
+	gen := a.me.gen
+	a.mu.Unlock()
+	e := a.push(force)
 	if errors.Is(e, errSignedOut) {
 		a.signOut()
-	} else {
-		e = errors.New("Couldn't reach your cloud save. RoGrind will try again")
 	}
 	a.mu.Lock()
-	a.me.msg = e.Error()
-	a.mu.Unlock()
+	defer a.mu.Unlock()
+	if a.me.gen == gen || errors.Is(e, errSignedOut) {
+		a.me.busy, a.me.msg = false, ""
+		if e != nil {
+			a.me.msg = e.Error()
+		}
+	}
 	return e
 }
 
@@ -336,59 +317,89 @@ func (a *app) push(force bool) error {
 	if e != nil {
 		return e
 	}
-	g, e := a.cloudGist(tok)
-	if e != nil {
-		return e
-	}
 	a.mu.Lock()
-	if g != nil && !force && g.rev() != a.me.Rev {
-		a.me.conflict = true
-		a.mu.Unlock()
-		return nil
-	}
+	uid, rev := a.me.UID, a.me.Rev
 	b, hash := a.snapshot()
+	st := a.d.Stats.view(time.Now())
+	banner := a.d.Profile.Banner
 	a.mu.Unlock()
-	body := map[string]any{"files": map[string]any{saveName: map[string]string{"content": string(b)}}}
-	var out gist
-	if g == nil {
-		body["description"], body["public"] = "RoGrind save", false
-		e = gh("POST", ghAPI+"/gists", tok, body, &out)
+	if len(b) > 1000000 {
+		return errors.New("Your save is too big to keep online")
+	}
+	var have []cloudSave
+	if _, e := cloud("GET", "/rest/v1/saves?select=rev&user_id=eq."+uid, tok, nil, &have); e != nil {
+		return e
+	}
+	var got []cloudSave
+	next := map[string]any{"data": string(b), "updated_at": time.Now().UTC().Format(time.RFC3339)}
+	if len(have) == 0 {
+		next["rev"] = 1
+		_, e = cloud("POST", "/rest/v1/saves?select=rev", tok, next, &got)
 	} else {
-		e = gh("PATCH", ghAPI+"/gists/"+g.ID, tok, body, &out)
+		if force {
+			rev = have[0].Rev
+		}
+		next["rev"] = rev + 1
+		// only matches if nobody saved since we last looked
+		_, e = cloud("PATCH", fmt.Sprintf("/rest/v1/saves?select=rev&user_id=eq.%s&rev=eq.%d", uid, rev), tok, next, &got)
 	}
 	if e != nil {
 		return e
 	}
+	// keep the public profile current, and see if it's verified
+	pub := map[string]any{"level": min(st["level"].(int64), 1000), "hours": min(st["all"].(int64)/3600, 100000), "streak": st["streak"], "badges": st["earned"]}
+	if banner != "" {
+		pub["banner"] = banner
+	}
+	var me []struct {
+		Username string `json:"username"`
+		Verified bool   `json:"verified"`
+		Visible  bool   `json:"visible"`
+	}
+	cloud("PATCH", "/rest/v1/profiles?select=username,verified,visible&id=eq."+uid, tok, pub, &me)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.me.Login != "" {
-		a.me.Gist, a.me.Rev, a.me.Hash, a.me.Saved, a.me.conflict = out.ID, out.rev(), hash, time.Now().Unix(), false
-		a.saveAccount()
+	if a.me.UID != uid {
+		return nil
 	}
+	if len(me) == 1 {
+		a.me.Username, a.me.Verified, a.me.Hidden = me[0].Username, me[0].Verified, !me[0].Visible
+	}
+	if len(got) == 1 {
+		a.me.Rev, a.me.Hash, a.me.Saved, a.me.conflict = got[0].Rev, hash, time.Now().Unix(), false
+	} else {
+		a.me.conflict = true
+	}
+	a.saveAccount()
 	return nil
 }
 
-// pull replaces what's on this PC with the cloud save.
+// pull replaces what's on this PC with the online save.
 func (a *app) pull() error {
+	a.cloudMu.Lock()
+	defer a.cloudMu.Unlock()
 	tok, e := a.cloudToken()
 	if e != nil {
-		return a.syncErr(e)
+		return e
 	}
-	g, e := a.cloudGist(tok)
-	if e != nil {
-		return a.syncErr(e)
+	a.mu.Lock()
+	uid := a.me.UID
+	a.mu.Unlock()
+	var s []cloudSave
+	if _, e := cloud("GET", "/rest/v1/saves?select=rev,data&user_id=eq."+uid, tok, nil, &s); e != nil {
+		return e
 	}
-	if g == nil || g.Files[saveName].Truncated {
-		return errors.New("Couldn't read your cloud save")
+	if len(s) != 1 {
+		return errors.New("You don't have an online save yet")
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if e := a.restore(g.Files[saveName].Content); e != nil {
-		return errors.New("Your cloud save is damaged, so RoGrind kept what's on this PC")
+	if e := a.restore(s[0].Data); e != nil {
+		return errors.New("Your online save is damaged, so RoGrind kept what's on this PC")
 	}
 	a.save()
 	_, a.me.Hash = a.snapshot()
-	a.me.Gist, a.me.Rev, a.me.Saved, a.me.conflict = g.ID, g.rev(), time.Now().Unix(), false
+	a.me.Rev, a.me.Saved, a.me.conflict = s[0].Rev, time.Now().Unix(), false
 	a.saveAccount()
 	return nil
 }
@@ -398,12 +409,64 @@ func (a *app) syncLoop() {
 		time.Sleep(2 * time.Minute)
 		a.mu.Lock()
 		_, h := a.snapshot()
-		due := a.me.Login != "" && !a.me.conflict && h != a.me.Hash
+		due := a.me.UID != "" && !a.me.conflict && h != a.me.Hash
 		a.mu.Unlock()
 		if due {
 			a.sync(false)
 		}
 	}
+}
+
+// ---- other players ----
+
+type player2 struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+	Banner   string `json:"banner"`
+	Level    int    `json:"level"`
+	Hours    int    `json:"hours"`
+	Streak   int    `json:"streak"`
+	Badges   int    `json:"badges"`
+	Verified bool   `json:"verified"`
+}
+
+func (a *app) players(q string) ([]player2, error) {
+	a.cloudMu.Lock()
+	tok, e := a.cloudToken()
+	a.cloudMu.Unlock()
+	if e != nil {
+		return nil, e
+	}
+	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified&visible=is.true&order=level.desc,hours.desc&limit=24"
+	if q = strings.TrimPrefix(strings.TrimSpace(q), "@"); q != "" {
+		if !regexp.MustCompile(`^\w{1,20}$`).MatchString(q) {
+			return []player2{}, nil
+		}
+		path += "&username=ilike." + url.QueryEscape(strings.ReplaceAll(q, "_", `\_`)+"*")
+	}
+	out := []player2{}
+	_, e = cloud("GET", path, tok, nil, &out)
+	return out, e
+}
+
+func (a *app) setVisible(on bool) error {
+	a.cloudMu.Lock()
+	defer a.cloudMu.Unlock()
+	tok, e := a.cloudToken()
+	if e != nil {
+		return e
+	}
+	a.mu.Lock()
+	uid := a.me.UID
+	a.mu.Unlock()
+	if _, e := cloud("PATCH", "/rest/v1/profiles?select=id&id=eq."+uid, tok, map[string]any{"visible": on}, nil); e != nil {
+		return e
+	}
+	a.mu.Lock()
+	a.me.Hidden = !on
+	a.saveAccount()
+	a.mu.Unlock()
+	return nil
 }
 
 // ---- Roblox profile picture, from a public username ----
@@ -462,16 +525,24 @@ func (a *app) linkRoblox(name string) error {
 
 // account handles actions that talk to the internet, so they can't hold the lock.
 func (a *app) account(q request) (bool, error) {
+	name := strings.TrimPrefix(strings.TrimSpace(q.Name), "@")
 	switch q.Do {
+	case "signUp":
+		return true, a.signUp(name, q.Password)
 	case "signIn":
-		return true, a.signIn()
-	case "signCancel":
-		a.mu.Lock()
-		a.me.try++
-		a.me.code = ""
-		a.mu.Unlock()
+		return true, a.signIn(name, q.Password)
+	case "reset":
+		return true, a.resetPassword(name, q.Code, q.Password)
 	case "signOut":
 		a.signOut()
+	case "deleteAccount":
+		return true, a.deleteAccount(name)
+	case "gotCode":
+		a.mu.Lock()
+		a.me.recovery = ""
+		a.mu.Unlock()
+	case "visible":
+		return true, a.setVisible(q.On)
 	case "sync":
 		return true, a.sync(false)
 	case "useCloud":

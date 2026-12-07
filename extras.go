@@ -112,7 +112,13 @@ func (s *Stats) view(now time.Time) map[string]any {
 	badges := []badge{{"Warming up", "Play for 1 hour", all / 3600, 1}, {"Grinder", "Play for 50 hours", all / 3600, 50}, {"No life", "Play for 250 hours", all / 3600, 250},
 		{"On a roll", "Reach a 3-day streak", int64(best), 3}, {"Unstoppable", "Reach a 30-day streak", int64(best), 30}, {"Explorer", "Play 10 games", int64(games), 10},
 		{"Goal getter", "Reach 5 goals", s.Goals, 5}, {"On time", "Finish 25 timers", s.Timers, 25}, {"Code hunter", "Use 20 codes", s.Codes, 20}, {"Robot arm", "10K macro presses", s.Presses, 10000}}
-	return map[string]any{"xp": xp, "level": lvl, "from": 25 * (lvl - 1) * (lvl - 1), "to": 25 * lvl * lvl, "badges": badges, "today": s.day(noon), "week": week, "weekSecs": sum, "lastWeek": last,
+	earned := 0
+	for _, b := range badges {
+		if b.Now >= b.Goal {
+			earned++
+		}
+	}
+	return map[string]any{"earned": earned, "xp": xp, "level": lvl, "from": 25 * (lvl - 1) * (lvl - 1), "to": 25 * lvl * lvl, "badges": badges, "today": s.day(noon), "week": week, "weekSecs": sum, "lastWeek": last,
 		"streak": streak, "best": best, "all": all, "games": games, "top": top}
 }
 
