@@ -223,6 +223,9 @@ func stopRunning() bool {
 		res.Body.Close()
 	}
 	for i := 0; i < 40; i++ {
+		if i == 10 {
+			killOld() // older versions don't know how to quit when asked
+		}
 		time.Sleep(200 * time.Millisecond)
 		if free() {
 			return true
@@ -231,9 +234,33 @@ func stopRunning() bool {
 	return false
 }
 
+func isOurs(name string) bool {
+	name = strings.ToLower(name)
+	return strings.HasPrefix(name, "rogrind") && strings.HasSuffix(name, ".exe")
+}
+
+// killOld ends any other RoGrind that's still running.
+func killOld() {
+	h, e := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
+	if e != nil {
+		return
+	}
+	defer syscall.CloseHandle(h)
+	var p syscall.ProcessEntry32
+	p.Size = uint32(unsafe.Sizeof(p))
+	for e = syscall.Process32First(h, &p); e == nil; e = syscall.Process32Next(h, &p) {
+		if int(p.ProcessID) == os.Getpid() || !isOurs(syscall.UTF16ToString(p.ExeFile[:])) {
+			continue
+		}
+		if x, e := os.FindProcess(int(p.ProcessID)); e == nil {
+			x.Kill()
+		}
+	}
+}
+
 func doInstall() error {
 	if !stopRunning() {
-		return errors.New("RoGrind is still open. Open it, go to Phone, click Quit RoGrind, then run this again.")
+		return errors.New("RoGrind couldn't close the old version. Restart your PC, then run this again before opening RoGrind.")
 	}
 	self, e := os.Executable()
 	if e != nil {
