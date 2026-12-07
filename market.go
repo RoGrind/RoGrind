@@ -31,6 +31,7 @@ type Look struct {
 	Effect string `json:"effect"`
 	Name   string `json:"name_style"`
 	BG     string `json:"bg"`
+	Border string `json:"border"`
 	Custom string `json:"pic"`
 }
 
@@ -89,7 +90,7 @@ func (a *app) loadMarket() error {
 	if _, e := cloud("GET", "/rest/v1/owned?select=item", tok, nil, &own); e != nil {
 		return e
 	}
-	if _, e := cloud("GET", "/rest/v1/profiles?select=bio,deco,effect,name_style,bg,pic&id=eq."+uid, tok, nil, &look); e != nil {
+	if _, e := cloud("GET", "/rest/v1/profiles?select=bio,deco,effect,name_style,bg,border,pic&id=eq."+uid, tok, nil, &look); e != nil {
 		return e
 	}
 	a.mu.Lock()
@@ -220,6 +221,8 @@ func (a *app) equip(id string, on bool) error {
 		l.Name = val
 	case "bg":
 		l.BG = val
+	case "border":
+		l.Border = val
 	}
 	return nil
 }
