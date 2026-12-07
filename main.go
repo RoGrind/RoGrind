@@ -119,13 +119,16 @@ type Data struct {
 	Favs    []Fav             `json:"favs"`
 	Uni     map[int64]int64   `json:"uni"`
 	Accent  string            `json:"accent"`
+	Profile Profile           `json:"profile"`
 	Break   float64           `json:"break"`
 }
 type GameList struct {
-	Updated string            `json:"updated"`
-	Games   []Game            `json:"games"`
-	Kinds   map[string]Preset `json:"kinds"`
-	Library []ReadyMacro      `json:"library"`
+	Updated  string            `json:"updated"`
+	Games    []Game            `json:"games"`
+	Kinds    map[string]Preset `json:"kinds"`
+	Library  []ReadyMacro      `json:"library"`
+	Client   string            `json:"client"`
+	Verified []int64           `json:"verified"`
 }
 
 type app struct {
@@ -146,6 +149,8 @@ type app struct {
 	samples  map[int64][]sample
 	found    map[int64]found
 	breaks   int64
+	me       session
+	trash    func()
 	updating bool
 	since    int64 // when this session started
 }
@@ -581,7 +586,10 @@ func (a *app) do(q request) error {
 			}
 		}
 	case "delete":
-		t, g, m := a.d.Timers[:0], a.d.Goals[:0], a.d.Macros[:0]
+		ot, og, om, oa := a.d.Timers, a.d.Goals, a.d.Macros, a.d.Active
+		id := q.ID
+		a.trash = func() { a.undelete(id, ot, og, om, oa) }
+		t, g, m := []Timer{}, []Goal{}, []Macro{}
 		for _, x := range a.d.Timers {
 			if x.ID != q.ID {
 				t = append(t, x)
@@ -687,6 +695,17 @@ func (a *app) do(q request) error {
 		if e := a.restore(q.Raw); e != nil {
 			return e
 		}
+	case "undo":
+		if a.trash == nil {
+			return errors.New("There's nothing to undo")
+		}
+		a.trash()
+		a.trash = nil
+	case "profile":
+		p := &a.d.Profile
+		p.Name, p.Bio, p.Banner, p.Ready = clip(q.Name, 30), clip(q.Steps, 160), clip(q.Mark, 12), true
+	case "welcomed":
+		a.d.Profile.Ready = true
 	case "startup":
 		return setStartup(q.On)
 	case "pin":
@@ -703,6 +722,28 @@ func (a *app) do(q request) error {
 	return nil
 }
 
+// undelete puts back one thing that was just deleted.
+func (a *app) undelete(id string, t []Timer, g []Goal, m []Macro, active string) {
+	for _, x := range t {
+		if x.ID == id {
+			a.d.Timers = append(a.d.Timers, x)
+		}
+	}
+	for _, x := range g {
+		if x.ID == id {
+			a.d.Goals = append(a.d.Goals, x)
+		}
+	}
+	for _, x := range m {
+		if x.ID == id {
+			a.d.Macros = append(a.d.Macros, x)
+			if active == id {
+				a.d.Active = id
+			}
+		}
+	}
+}
+
 func (a *app) state() map[string]any {
 	name, msg := a.play.status()
 	a.mu.Lock()
@@ -710,7 +751,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "me": a.accountView(), "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -773,12 +814,8 @@ func (a *app) handler() http.Handler {
 		out := map[string]string{}
 		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&q); e != nil {
 			out["error"] = "Check the numbers and try again"
-		} else if q.Do == "update" {
-			if e := a.update(); e != nil {
-				out["error"] = e.Error()
-			}
-		} else if q.Do == "updateCheck" {
-			if e := a.checkUpdate(); e != nil {
+		} else if done, e := a.account(q); done {
+			if e != nil {
 				out["error"] = e.Error()
 			}
 		} else if e := a.do(q); e != nil {
@@ -794,7 +831,7 @@ func (a *app) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com https://avatars.githubusercontent.com; frame-ancestors 'none'")
 		m.ServeHTTP(w, r)
 	})
 }
@@ -832,10 +869,12 @@ func main() {
 	}
 	a := &app{path: filepath.Join(dir, "data.json"), token: newID() + newID()}
 	a.load()
+	a.loadAccount()
 	go http.Serve(ln, a.handler())
 	go func() { a.refreshList(); a.loadIcons() }()
 	go a.watch(logs)
 	go a.tick()
+	go a.syncLoop()
 	go a.liveLoop()
 	go a.updateLoop()
 	runPlatform(a)

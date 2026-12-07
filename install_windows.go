@@ -367,3 +367,31 @@ func setup() bool {
 	}
 	return false
 }
+
+// ---- keeping the sign-in safe: only this Windows user can unlock it ----
+
+var (
+	crypt32    = syscall.NewLazyDLL("crypt32.dll")
+	pProtect   = crypt32.NewProc("CryptProtectData")
+	pUnprotect = crypt32.NewProc("CryptUnprotectData")
+)
+
+type blob struct {
+	n uint32
+	p *byte
+}
+
+func dpapi(p *syscall.LazyProc, in []byte) ([]byte, error) {
+	if len(in) == 0 {
+		return nil, errors.New("empty")
+	}
+	b, out := blob{uint32(len(in)), &in[0]}, blob{}
+	if r, _, e := p.Call(uintptr(unsafe.Pointer(&b)), 0, 0, 0, 0, 1, uintptr(unsafe.Pointer(&out))); r == 0 {
+		return nil, e
+	}
+	defer syscall.LocalFree(syscall.Handle(unsafe.Pointer(out.p)))
+	return append([]byte{}, unsafe.Slice(out.p, out.n)...), nil
+}
+
+func seal(b []byte) ([]byte, error)   { return dpapi(pProtect, b) }
+func unseal(b []byte) ([]byte, error) { return dpapi(pUnprotect, b) }

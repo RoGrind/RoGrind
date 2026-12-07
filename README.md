@@ -56,6 +56,8 @@ Yes, they can. Some games ban macros and Roblox could act on accounts too. Check
 - Finds your game from the log files Roblox saves on your PC, then asks Roblox for the game's name.
 - Checks this GitHub page for updates and new codes, and gets game pictures and player counts from Roblox.
 - If you connect your phone, alert text goes through ntfy.sh. Anyone who knows your private alert name can read it.
+- Signing in is optional. It uses GitHub and saves your stuff to a secret gist on your own account. Your sign-in is locked to your Windows user.
+- If you add a Roblox username, it's only used to look up your public name and picture.
 - Everything else stays in `%LOCALAPPDATA%\RoGrind`.
 - Only listens to keys while you're recording, and only keeps the ones pressed in Roblox. Don't type anything private while recording.
 

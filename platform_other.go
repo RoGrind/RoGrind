@@ -22,9 +22,11 @@ func quitApp()                                          {}
 func fatal(s string)                                    { fmt.Println(s) }
 func runPlatform(a *app)                                { fmt.Println(a.url()); select {} }
 
-func openLink(u string)     { fmt.Println("open:", u) }
-func setup() bool           { return false }
-func isInstalled() bool     { return false }
-func startupOn() bool       { return false }
-func setStartup(bool) error { return nil }
-func restart(string) error  { return nil }
+func openLink(u string)               { fmt.Println("open:", u) }
+func seal(b []byte) ([]byte, error)   { return b, nil }
+func unseal(b []byte) ([]byte, error) { return b, nil }
+func setup() bool                     { return false }
+func isInstalled() bool               { return false }
+func startupOn() bool                 { return false }
+func setStartup(bool) error           { return nil }
+func restart(string) error            { return nil }
