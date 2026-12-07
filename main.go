@@ -123,12 +123,10 @@ type Data struct {
 	Break   float64           `json:"break"`
 }
 type GameList struct {
-	Updated  string            `json:"updated"`
-	Games    []Game            `json:"games"`
-	Kinds    map[string]Preset `json:"kinds"`
-	Library  []ReadyMacro      `json:"library"`
-	Client   string            `json:"client"`
-	Verified []int64           `json:"verified"`
+	Updated string            `json:"updated"`
+	Games   []Game            `json:"games"`
+	Kinds   map[string]Preset `json:"kinds"`
+	Library []ReadyMacro      `json:"library"`
 }
 
 type app struct {
@@ -150,6 +148,7 @@ type app struct {
 	found    map[int64]found
 	breaks   int64
 	me       session
+	cloudMu  sync.Mutex // one online thing at a time
 	trash    func()
 	updating bool
 	since    int64 // when this session started
@@ -447,11 +446,11 @@ func (a *app) record(on bool) error {
 func (a *app) url() string { return "http://127.0.0.1:" + port + "/#" + a.token }
 
 type request struct {
-	Do, ID, Name, Code, Mark, Steps, Raw string
-	Place                                int64
-	Minutes, Target, Now, Speed          float64
-	Loops                                int
-	On                                   bool
+	Do, ID, Name, Code, Mark, Steps, Raw, Password string
+	Place                                          int64
+	Minutes, Target, Now, Speed                    float64
+	Loops                                          int
+	On                                             bool
 }
 
 func clip(s string, n int) string {
@@ -809,6 +808,14 @@ func (a *app) handler() http.Handler {
 		}
 		json.NewEncoder(w).Encode(out)
 	}))
+	m.HandleFunc("GET /api/players", auth(func(w http.ResponseWriter, r *http.Request) {
+		l, e := a.players(r.URL.Query().Get("q"))
+		out := map[string]any{"players": l}
+		if e != nil {
+			out["error"] = e.Error()
+		}
+		json.NewEncoder(w).Encode(out)
+	}))
 	m.HandleFunc("POST /api/do", auth(func(w http.ResponseWriter, r *http.Request) {
 		var q request
 		out := map[string]string{}
@@ -831,7 +838,7 @@ func (a *app) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com https://avatars.githubusercontent.com; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com; frame-ancestors 'none'")
 		m.ServeHTTP(w, r)
 	})
 }
