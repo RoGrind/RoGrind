@@ -19,5 +19,10 @@ jobs:
           $s=(iwr http://127.0.0.1:47823/api/state -Headers $H).Content|ConvertFrom-Json; Write-Host 'newTag' $s.newTag 'version' $s.version 'installed' $s.installed
           Write-Host (iwr http://127.0.0.1:47823/api/do -Method Post -Headers $H -Body '{"do":"update"}' -TimeoutSec 120).Content
           foreach($i in 2,4,8,15){ sleep $i; Show "after +$i" }
-          Write-Host '== user double-clicks the shortcut'
-          Start-Process "$env:LOCALAPPDATA\Programs\RoGrind\RoGrind.exe"; sleep 8; Show 'reopened'
+          Write-Host '== opens an old loose copy while the app runs'
+          iwr https://github.com/RoGrind/RoGrind/releases/latest/download/RoGrind.exe -OutFile loose.exe
+          Copy-Item loose.exe "RoGrind (1).exe"; Start-Process "./RoGrind (1).exe"; sleep 14; Show 'loose copy opened'
+          Write-Host '== newest installer over a running 1.3.1 loose app'
+          Get-Process rogrind* | Stop-Process -Force; sleep 2
+          iwr https://github.com/RoGrind/RoGrind/releases/download/v1.3.1/RoGrind.exe -OutFile RoGrind.exe; Start-Process ./RoGrind.exe; sleep 8; Show 'old loose running'
+          iwr https://github.com/RoGrind/RoGrind/releases/latest/download/RoGrind-Setup.exe -OutFile RoGrind-Setup.exe; Start-Process ./RoGrind-Setup.exe -ArgumentList '--install','--silent'; sleep 15; Show 'after newest installer'
