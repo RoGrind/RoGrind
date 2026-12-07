@@ -30,6 +30,7 @@ var (
 	pClass         = user32.NewProc("GetClassNameW")
 	pShow          = user32.NewProc("ShowWindow")
 	pSetPos        = user32.NewProc("SetWindowPos")
+	pPost          = user32.NewProc("PostMessageW")
 	pIconic        = user32.NewProc("IsIconic")
 	pClientRect    = user32.NewProc("GetClientRect")
 	pToScreen      = user32.NewProc("ClientToScreen")
@@ -213,6 +214,20 @@ func showWindow(url string, pin bool) {
 		}
 	}()
 }
+
+// closeWindow closes a window left by an older run, which can't talk to this one.
+func closeWindow() {
+	for i := 0; i < 20; i++ {
+		h := ourWindow()
+		if h == 0 {
+			return
+		}
+		pPost.Call(h, 0x10, 0, 0)
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func restart(exe string) error { return exec.Command(exe, "--updated").Start() }
 
 func toggleWindow(url string, pin bool) {
 	if h := ourWindow(); h != 0 {
@@ -404,6 +419,7 @@ func notify(title, text string) {
 }
 
 func quitApp() {
+	closeWindow()
 	trayMu.Lock()
 	pNotify.Call(2, uintptr(unsafe.Pointer(&tray)))
 	os.Exit(0)
@@ -457,6 +473,7 @@ func runPlatform(a *app) {
 	a.mu.Lock()
 	pin := a.d.Pin
 	a.mu.Unlock()
+	closeWindow()
 	showWindow(a.url(), pin)
 
 	var kh, mh uintptr

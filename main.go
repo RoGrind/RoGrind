@@ -20,9 +20,9 @@ import (
 //go:embed web/index.html data/games.json
 var files embed.FS
 
-var repo = ""        // owner/name, set by the GitHub build
-var version = "dev"  // set by the GitHub build
-const port = "47823" // only reachable from this PC
+var repo = "RoGrind/RoGrind" // where updates and codes come from
+var version = "dev"          // set by the GitHub build
+const port = "47823"         // only reachable from this PC
 
 type Timer struct {
 	ID       string `json:"id"`
@@ -119,19 +119,21 @@ type GameList struct {
 }
 
 type app struct {
-	mu     sync.Mutex
-	d      Data
-	list   GameList
-	cur    Recent
-	path   string
-	token  string
-	warn   string
-	rec    recorder
-	draft  string
-	draftN int
-	play   player
-	icons  map[int64]string
-	since  int64 // when this session started
+	mu       sync.Mutex
+	d        Data
+	list     GameList
+	cur      Recent
+	path     string
+	token    string
+	warn     string
+	rec      recorder
+	draft    string
+	draftN   int
+	play     player
+	icons    map[int64]string
+	newTag   string
+	updating bool
+	since    int64 // when this session started
 }
 
 func newID() string { b := make([]byte, 8); rand.Read(b); return hex.EncodeToString(b) }
@@ -624,7 +626,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "since": a.since, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "since": a.since, "newTag": a.newTag, "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -670,6 +672,14 @@ func (a *app) handler() http.Handler {
 		out := map[string]string{}
 		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&q); e != nil {
 			out["error"] = "Check the numbers and try again"
+		} else if q.Do == "update" {
+			if e := a.update(); e != nil {
+				out["error"] = e.Error()
+			}
+		} else if q.Do == "updateCheck" {
+			if e := a.checkUpdate(); e != nil {
+				out["error"] = e.Error()
+			}
 		} else if e := a.do(q); e != nil {
 			out["error"] = e.Error()
 		}
@@ -690,6 +700,12 @@ func (a *app) handler() http.Handler {
 
 func main() {
 	ln, e := net.Listen("tcp", "127.0.0.1:"+port)
+	if len(os.Args) > 1 && os.Args[1] == "--updated" {
+		for i := 0; e != nil && i < 60; i++ { // the old version is still closing
+			time.Sleep(250 * time.Millisecond)
+			ln, e = net.Listen("tcp", "127.0.0.1:"+port)
+		}
+	}
 	if e != nil { // already running: bring that one up
 		r, _ := http.NewRequest("POST", "http://127.0.0.1:"+port+"/show", nil)
 		r.Header.Set("X-RoGrind", "1")
@@ -716,5 +732,6 @@ func main() {
 	go func() { a.refreshList(); a.loadIcons() }()
 	go a.watch(logs)
 	go a.tick()
+	go a.updateLoop()
 	runPlatform(a)
 }

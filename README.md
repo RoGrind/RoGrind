@@ -8,6 +8,8 @@
 
 Get **RoGrind.exe** from [Releases](../../releases/latest) and run it. Windows may say "Windows protected your PC" because the app isn't signed yet. You can read all the code here, and check the file against `SHA256SUMS.txt`.
 
+Updates install from inside the app: click **Update now** when one shows up.
+
 ## What it does
 
 - **Knows your game.** Join a game and RoGrind shows its codes, timers and goals.
@@ -50,7 +52,7 @@ Yes, they can. Some games ban macros and Roblox could act on accounts too. Check
 - Never asks for your Roblox password or cookie.
 - Never changes or injects into Roblox.
 - Finds your game from the log files Roblox saves on your PC, then asks Roblox for the game's name.
-- Checks this GitHub page for new codes and loads game pictures from Roblox.
+- Checks this GitHub page for updates and new codes, and loads game pictures from Roblox.
 - If you connect your phone, alert text goes through ntfy.sh. Anyone who knows your private alert name can read it.
 - Everything else stays in `%LOCALAPPDATA%\RoGrind`.
 - Only listens to keys while you're recording, and only keeps the ones pressed in Roblox. Don't type anything private while recording.

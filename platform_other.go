@@ -21,3 +21,5 @@ func openRoblox(int64)                                  {}
 func quitApp()                                          {}
 func fatal(s string)                                    { fmt.Println(s) }
 func runPlatform(a *app)                                { fmt.Println(a.url()); select {} }
+
+func restart(string) error { return nil }

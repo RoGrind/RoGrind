@@ -55,6 +55,7 @@ textarea{font-family:Consolas,monospace;min-height:170px;resize:vertical}label{d
 <button data-p="phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Phone</button>
 <div class="keys dim"><div><kbd>F6</kbd>Run macro</div><div><kbd>F7</kbd>Record</div><div><kbd>F8</kbd>Show or hide</div><div><kbd>End</kbd>Stop fast</div></div></aside>
 <div class="wrap"><div id="live" hidden><span></span><button>Stop</button></div><main>
+<div id="newver" class="card tip" style="margin:0 0 18px" hidden><div class="t"><h3></h3><p class="dim">RoGrind closes and reopens by itself. Your stuff stays saved.</p></div><button class="go">Update now</button></div>
 <div id="warn" class="card note" hidden></div>
 <section id="p-home">
  <div class="hero"><div id="pic"></div><div class="t"><h1 id="game">No game yet</h1><p class="dim" id="sub"></p></div></div>
@@ -90,7 +91,7 @@ textarea{font-family:Consolas,monospace;min-height:170px;resize:vertical}label{d
   <p class="dim" style="margin-top:12px">The code opens your alert page. Keep the name private: anyone who has it can see your alerts or send you fake ones.</p>
   <div class="form"><button class="go" id="ph-test">Send a test</button><button id="ph-copy">Copy name</button><button id="ph-dis">Disconnect</button></div></div>
  <div class="card" id="ph-kinds" style="margin-top:16px"><h3>Send me</h3><label class="check"><input type="checkbox" data-k="timers">Timers that are ready</label><label class="check"><input type="checkbox" data-k="goals">Goals I reach</label><label class="check"><input type="checkbox" data-k="macros">Macros that end</label></div>
- <div class="card" style="margin-top:16px"><h3>App settings</h3><div class="form"><button id="pin"></button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div></section>
+ <div class="card" style="margin-top:16px"><h3>App settings</h3><div class="form"><button id="pin"></button><button id="chk">Check for updates</button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div></section>
 </main></div><div id="toast" role="status" hidden></div>
 <script>
 const $=q=>document.querySelector(q);let tok=location.hash.slice(1),S=null,skew=0,seenDraft=null,keys={};
@@ -118,6 +119,7 @@ function tick(){if(!S)return;document.querySelectorAll('[data-end]').forEach(n=>
 function draw(){const d=S.d,p=P(),g=S.game,s=S.stats;
  $('#game').textContent=p?S.cur.name:'Ready when you are';if(!p)$('#sub').textContent='Join a Roblox game and it shows up here.';
  list('#pic',[p,S.icons?.[p]],()=>[p?pic(p,S.cur.name):pic(0,'?')]);
+ $('#newver').hidden=!S.newTag;if(S.newTag){$('#newver h3').textContent='RoGrind '+S.newTag.slice(1)+' is out';const b=$('#newver button');b.disabled=S.updating;b.textContent=S.updating?'Updating…':'Update now'}
  $('#warn').hidden=!S.warn;$('#warn').textContent=S.warn;$('#upd').textContent=g?.codes?.length?'Updated '+S.updated:'';
  const live=S.recording?'Recording what you do in Roblox':S.playing?S.playing+': '+S.playMsg:'';$('#live').hidden=!live;$('#live span').textContent=live;
  const mine=x=>[...(x.timers||[]).map(t=>'t'+t.name),...(x.goals||[]).map(t=>'g'+t.name),...(x.macros||[]).map(t=>'m'+t.name)];
@@ -177,6 +179,7 @@ $('#agree button').onclick=()=>act({do:'agree'});$('#live button').onclick=()=>a
 $('#tip button').onclick=()=>act({do:'preset',place:P()}).then(k=>k&&toast('Preset added'));
 $('#ph-off button').onclick=()=>act({do:'phoneOn'});$('#ph-test').onclick=()=>act({do:'phoneTest'}).then(k=>k&&toast('Sent. Check your phone'));$('#ph-copy').onclick=()=>copy(S.d.phone.topic);$('#ph-dis').onclick=()=>act({do:'phoneOff'});
 document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>act({do:'phoneSkip',name:c.dataset.k,on:c.checked}));
+$('#newver button').onclick=e=>{e.target.disabled=true;e.target.textContent='Updating…';act({do:'update'})};$('#chk').onclick=()=>act({do:'updateCheck'}).then(k=>k&&toast(S.newTag?'A new version is ready':"You're up to date"));
 $('#pin').onclick=()=>act({do:'pin',on:!S.d.pin});$('#quit').onclick=async()=>{if(await act({do:'quit'}))window.close()};
 load();setInterval(load,1500);setInterval(tick,500);
 </script></body></html>
