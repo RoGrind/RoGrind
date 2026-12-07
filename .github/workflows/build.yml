@@ -20,7 +20,7 @@ jobs:
           cache: false
       - run: go test ./...
       - run: |
-          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=1.11.$GITHUB_RUN_NUMBER" -o RoGrind.exe .
+          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=1.12.$GITHUB_RUN_NUMBER" -o RoGrind.exe .
           cp RoGrind.exe RoGrind-Setup.exe
           sha256sum RoGrind.exe RoGrind-Setup.exe > SHA256SUMS.txt
       - name: Try the installer on real Windows
@@ -32,6 +32,6 @@ jobs:
           test -f "$app" && test -f "$menu"
           "$app" --uninstall --silent
           test ! -f "$app" && test ! -f "$menu"
-      - run: gh release create "v1.11.$GITHUB_RUN_NUMBER" RoGrind-Setup.exe RoGrind.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "RoGrind 1.11.$GITHUB_RUN_NUMBER" --notes "Download RoGrind-Setup.exe below and run it."
+      - run: gh release create "v1.12.$GITHUB_RUN_NUMBER" RoGrind-Setup.exe RoGrind.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "RoGrind 1.12.$GITHUB_RUN_NUMBER" --notes "Download RoGrind-Setup.exe below and run it."
         env:
           GH_TOKEN: ${{ github.token }}

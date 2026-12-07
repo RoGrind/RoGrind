@@ -120,6 +120,8 @@ type Data struct {
 	Uni     map[int64]int64   `json:"uni"`
 	Accent  string            `json:"accent"`
 	Theme   string            `json:"theme"`
+	NoAuto  bool              `json:"noAuto"`
+	Motion  bool              `json:"motion"`
 	Profile Profile           `json:"profile"`
 	Break   float64           `json:"break"`
 }
@@ -674,6 +676,10 @@ func (a *app) do(q request) error {
 				a.d.Timers[i].Repeat = q.On
 			}
 		}
+	case "auto":
+		a.d.NoAuto = !q.On
+	case "motion":
+		a.d.Motion = q.On
 	case "theme":
 		a.d.Theme = clip(q.Name, 12)
 	case "accent":
