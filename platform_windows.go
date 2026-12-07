@@ -168,7 +168,7 @@ func openWindow(url string) {
 			if _, e := os.Stat(exe); base == "" || e != nil {
 				continue
 			}
-			c := exec.Command(exe, "--app="+url, "--window-size=460,760", "--no-first-run", "--no-default-browser-check",
+			c := exec.Command(exe, "--app="+url, "--window-size=1000,740", "--no-first-run", "--no-default-browser-check",
 				"--user-data-dir="+filepath.Join(os.Getenv("LocalAppData"), "RoGrind", "window"))
 			if c.Start() == nil {
 				go c.Wait()
@@ -430,7 +430,11 @@ func runPlatform(a *app) {
 	uiThread.Store(uint32(id))
 
 	hwnd, _, _ := pCreateWin.Call(0, uintptr(unsafe.Pointer(wstr("Static"))), uintptr(unsafe.Pointer(wstr("RoGrindTray"))), 0, 0, 0, 0, 0, 0, 0, 0, 0)
-	icon, _, _ := pLoadIcon.Call(0, 32512)
+	mod, _, _ := pModule.Call(0)
+	icon, _, _ := pLoadIcon.Call(mod, 1)
+	if icon == 0 {
+		icon, _, _ = pLoadIcon.Call(0, 32512)
+	}
 	trayMu.Lock()
 	tray = notifyIcon{hwnd: hwnd, id: 1, flags: 2 | 4, icon: icon}
 	tray.size = uint32(unsafe.Sizeof(tray))
@@ -455,7 +459,6 @@ func runPlatform(a *app) {
 	a.mu.Unlock()
 	showWindow(a.url(), pin)
 
-	mod, _, _ := pModule.Call(0)
 	var kh, mh uintptr
 	for {
 		r, _, _ := pGetMsg.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)

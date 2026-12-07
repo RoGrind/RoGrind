@@ -153,6 +153,7 @@ type player struct {
 	stop chan struct{}
 	name string
 	msg  string
+	n    int64 // presses and clicks in this run
 }
 
 func (p *player) status() (string, string) {
@@ -173,14 +174,14 @@ func (p *player) halt() {
 }
 
 // start plays ops. loops 0 means until stopped. done runs after it ends.
-func (p *player) start(d inputDev, name string, ops []op, loops int, speed float64, focusWait time.Duration, done func()) bool {
+func (p *player) start(d inputDev, name string, ops []op, loops int, speed float64, focusWait time.Duration, done func(end string, presses int64)) bool {
 	p.mu.Lock()
 	if p.name != "" {
 		p.mu.Unlock()
 		return false
 	}
 	stop := make(chan struct{})
-	p.stop, p.name, p.msg = stop, name, "Click into Roblox to start"
+	p.stop, p.name, p.msg, p.n = stop, name, "Click into Roblox to start", 0
 	p.mu.Unlock()
 	go func() {
 		end := p.run(d, stop, ops, loops, speed, focusWait)
@@ -188,10 +189,11 @@ func (p *player) start(d inputDev, name string, ops []op, loops int, speed float
 		if p.stop == stop {
 			p.stop = nil
 		}
+		n := p.n
 		p.name, p.msg = "", end
 		p.mu.Unlock()
 		if done != nil {
-			done()
+			done(end, n)
 		}
 	}()
 	return true
@@ -248,6 +250,11 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 			}
 			if why := rest(dur); why != "" {
 				return why
+			}
+			if o.kind != "wait" && o.down {
+				p.mu.Lock()
+				p.n++
+				p.mu.Unlock()
 			}
 			switch o.kind {
 			case "key":

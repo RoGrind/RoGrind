@@ -1,64 +1,97 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RoGrind</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffcf3f'/%3E%3Cpath d='M9 23 16 8l7 15M16 8v15' fill='none' stroke='%23231f2c' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff7d3b'/%3E%3Cpath d='M12 33 32 13l20 20v11L32 24 12 44z' fill='%2317130f'/%3E%3Cpath d='M22 50 32 40l10 10v5H22z' fill='%2317130f'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#1d1a24;--card:#282431;--line:#3c3648;--ink:#f6f1e7;--dim:#b3aabf;--gold:#ffcf3f;--mint:#7ee0b0;--hot:#ff8466;color-scheme:dark}
+:root{--bg:#11100f;--side:#0b0a0a;--card:#1b1918;--up:#282523;--line:#332f2c;--ink:#f7f3ee;--dim:#aaa19a;--hot:#ff7d3b;--mint:#6fe0a8;--red:#ff6161;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif;padding-bottom:76px}
-h1,h2,.num,nav button{font-family:Bahnschrift,"Segoe UI",sans-serif}
-h1{font-size:27px;line-height:1.1;margin:0;overflow-wrap:anywhere}h2{font-size:18px;margin:26px 0 8px}
-p{margin:4px 0}.dim{color:var(--dim);font-size:13px}
-header{background:var(--gold);color:#231f2c;padding:18px 18px 16px}header .dim{color:#4d4118}
-main{padding:0 18px;max-width:640px;margin:auto}
-button,input,select,textarea{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:7px 11px;min-width:0}
-button{cursor:pointer;white-space:nowrap}button:hover{border-color:var(--dim)}
-button.go{background:var(--gold);border-color:var(--gold);color:#231f2c;font-weight:600}button.stop{background:var(--hot);border-color:var(--hot);color:#231f2c;font-weight:600}
-button.x{border:0;background:none;color:var(--dim);padding:7px 6px}button.x:hover{color:var(--hot)}
+html{scrollbar-color:var(--up) transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+h1,h2,h3,.big,.num{font-family:Bahnschrift,"Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+h1{font-size:30px;line-height:1.1;margin:0;overflow-wrap:anywhere}h2{font-size:17px;margin:0}h3{font-size:16px;margin:0}
+p{margin:0}.dim{color:var(--dim);font-size:13px}
+aside{position:fixed;inset:0 auto 0 0;width:188px;background:var(--side);padding:20px 12px;display:flex;flex-direction:column;gap:4px;z-index:2}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px Bahnschrift,"Segoe UI",sans-serif;padding:0 8px 20px}.brand svg{width:34px;height:34px}
+aside button{display:flex;align-items:center;gap:12px;border:0;background:none;color:var(--dim);padding:10px 12px;border-radius:10px;text-align:left;font-weight:600}
+aside button svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+aside button:hover{color:var(--ink)}aside button[aria-current=page]{background:var(--up);color:var(--ink)}aside button[aria-current=page] svg{color:var(--hot)}
+aside .keys{margin-top:auto;padding:0 10px;line-height:2}kbd{font:600 12px "Segoe UI",sans-serif;background:var(--up);border-radius:5px;padding:2px 6px;color:var(--ink);margin-right:5px}
+.wrap{margin-left:188px}main{padding:24px 26px 50px;max-width:1080px}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:9px;border:1px solid transparent;background:var(--up);padding:7px 12px;min-width:0}
+button{cursor:pointer;white-space:nowrap;font-weight:600;font-size:14px;transition:background .12s}button:hover{background:#38332f}
+button.go{background:var(--hot);color:#17130f}button.go:hover{background:#ff965f}button.stop{background:var(--red);color:#17130f}
+button.x{background:none;color:var(--dim);padding:7px 5px}button.x:hover{color:var(--red)}
 :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
-input,textarea,select{width:100%;background:#15131a}textarea{font-family:Consolas,monospace;min-height:150px;resize:vertical}
-label{display:block;font-size:13px;color:var(--dim)}
-.row{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.row .t{flex:1;min-width:0;overflow-wrap:anywhere}
-.form{display:flex;gap:8px;align-items:end;margin-top:10px;flex-wrap:wrap}.form>label{flex:1 1 90px}.form>label.w{flex:2 1 150px}
-.code{font-family:Consolas,monospace;font-weight:700;font-size:16px}.off{opacity:.5}.off .code{text-decoration:line-through}
-.num{font-size:19px;font-variant-numeric:tabular-nums}.ready{color:var(--mint)}
-.bar{height:8px;background:#15131a;border-radius:4px;overflow:hidden;margin:7px 0 4px}.bar i{display:block;height:100%;background:var(--mint)}
-.note{border:1px solid var(--hot);border-radius:10px;padding:12px 14px;margin-top:16px}.note button{margin-top:8px}
-nav{position:fixed;inset:auto 0 0;background:#15131a;border-top:1px solid var(--line);display:flex;justify-content:center}
-nav button{flex:1;max-width:200px;border:0;border-radius:0;background:none;padding:15px 4px;font-size:16px;color:var(--dim)}nav button[aria-current=page]{color:var(--gold);box-shadow:inset 0 3px var(--gold)}
-#toast{position:fixed;left:18px;right:18px;bottom:72px;background:var(--ink);color:#231f2c;border-radius:10px;padding:11px 14px;max-width:560px;margin:auto}
-#live{background:var(--hot);color:#231f2c;padding:9px 18px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600}#live button{background:#231f2c;color:var(--ink);border:0}
+input,textarea,select{width:100%;background:var(--bg);border-color:var(--line)}input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot);flex:none}
+textarea{font-family:Consolas,monospace;min-height:170px;resize:vertical}label{display:block;font-size:13px;color:var(--dim)}
+.card{background:var(--card);border-radius:16px;padding:18px;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-top:16px}.stack{display:grid;gap:16px;min-width:0}
+.head h2{white-space:nowrap}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.hero{display:flex;gap:18px;align-items:center}.hero .t{flex:1;min-width:0}
+.pic{width:44px;height:44px;border-radius:11px;object-fit:cover;background:var(--up);display:grid;place-items:center;font:700 19px Bahnschrift,sans-serif;color:var(--hot);flex:none}.hero .pic{width:84px;height:84px;border-radius:20px;font-size:36px}
+.live-dot{color:var(--mint);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}.tile{background:var(--card);border-radius:14px;padding:14px 16px;min-width:0}.tile .big{font-size:25px;line-height:1.2}
+.row{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.form{display:flex;gap:8px;align-items:end;margin-top:12px;flex-wrap:wrap}.form>label{flex:1 1 70px}.form>label.w{flex:2 1 130px}
+.scroll{max-height:430px;overflow:auto;margin-right:-8px;padding-right:8px}
+.code{font:700 15px Consolas,monospace}.off{opacity:.55}.off .code{text-decoration:line-through}
+.num{font-size:17px}.ready{color:var(--mint);font-weight:700}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:7px 0 5px}.bar i{display:block;height:100%;background:var(--hot)}.bar.done i{background:var(--mint)}
+.tip{display:flex;gap:14px;align-items:center;margin-top:16px;border:1px solid var(--hot)}.tip .t{flex:1}
+.note{border:1px solid var(--red);margin-bottom:16px}.note button{margin-top:10px}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px}.lib .card{display:flex;flex-direction:column;gap:12px}.lib .top{display:flex;gap:12px;align-items:center}.lib .act{display:flex;gap:8px;margin-top:auto}.lib .act .go{flex:1}
+.chart{display:flex;gap:6px;height:190px;align-items:stretch;margin-top:14px}.chart span{white-space:nowrap}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:12px;color:var(--dim)}.chart i{width:100%;max-width:46px;background:#5a524c;border-radius:7px 7px 2px 2px;min-height:3px}.chart .now i{background:var(--hot)}.chart .now{color:var(--ink);font-weight:600}
+#qr{background:#fff;border-radius:14px;padding:12px;width:190px;flex:none}#qr svg{display:block;width:100%}.phone{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.phone ol{margin:0;padding-left:20px;flex:1 1 260px}.phone li{margin:7px 0}.topic{font:700 15px Consolas,monospace;background:var(--bg);padding:5px 9px;border-radius:7px;overflow-wrap:anywhere}
+.check{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;padding:7px 0}
+#toast{position:fixed;left:50%;translate:-50%;bottom:22px;background:var(--ink);color:#17130f;border-radius:12px;padding:11px 18px;max-width:min(520px,90vw);z-index:5;font-weight:600}
+#live{position:sticky;top:0;z-index:1;background:var(--red);color:#17130f;padding:9px 26px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:700}#live button{background:#17130f;color:var(--ink)}
+@media(max-width:760px){aside{inset:auto 0 0;width:auto;flex-direction:row;padding:5px;justify-content:space-around;border-top:1px solid var(--line)}.brand,.keys{display:none!important}aside button{flex-direction:column;gap:2px;font-size:11px;padding:7px 8px}.wrap{margin:0}main{padding:18px 16px 96px}.grid{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:1fr 1fr}.hero .pic{width:60px;height:60px}#toast{bottom:80px}h1{font-size:25px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<div id="live" hidden><span></span><button>Stop</button></div>
-<header><h1 id="game">No game yet</h1><p class="dim" id="sub"></p></header>
-<main>
-<div id="warn" class="note" hidden></div>
-<section id="p-now">
- <h2>Codes</h2><div id="codes"></div>
- <form class="form" id="f-code"><label class="w">Add a code<input name="code" maxlength="80" autocomplete="off"></label><button>Add</button></form>
- <h2>Timers</h2><div id="timers"></div>
- <form class="form" id="f-timer"><label class="w">What for<input name="name" placeholder="Daily reward" maxlength="60" autocomplete="off"></label><label>Hours<input name="h" type="number" min="0" step="any" placeholder="0"></label><label>Minutes<input name="m" type="number" min="0" step="any" placeholder="0"></label><button>Start</button></form>
- <h2>Goals</h2><div id="goals"></div>
- <form class="form" id="f-goal"><label class="w">Goal<input name="name" placeholder="Get 1M coins" maxlength="60" autocomplete="off"></label><label>Have now<input name="now" type="number" step="any" placeholder="0"></label><label>Target<input name="target" type="number" step="any"></label><button>Add</button></form>
+<aside><div class="brand"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#ff7d3b"/><path d="M12 33 32 13l20 20v11L32 24 12 44z" fill="#17130f"/><path d="M22 50 32 40l10 10v5H22z" fill="#17130f"/></svg>RoGrind</div>
+<button data-p="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg>Home</button>
+<button data-p="macros"><svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 9-12h-7z"/></svg>Macros</button>
+<button data-p="presets"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Presets</button>
+<button data-p="stats"><svg viewBox="0 0 24 24"><path d="M4 20V11M12 20V4M20 20v-6"/></svg>Stats</button>
+<button data-p="phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Phone</button>
+<div class="keys dim"><div><kbd>F6</kbd>Run macro</div><div><kbd>F7</kbd>Record</div><div><kbd>F8</kbd>Show or hide</div><div><kbd>End</kbd>Stop fast</div></div></aside>
+<div class="wrap"><div id="live" hidden><span></span><button>Stop</button></div><main>
+<div id="warn" class="card note" hidden></div>
+<section id="p-home">
+ <div class="hero"><div id="pic"></div><div class="t"><h1 id="game">No game yet</h1><p class="dim" id="sub"></p></div></div>
+ <div class="tiles" id="tiles"></div>
+ <div class="card tip" id="tip" hidden><div class="t"><h3></h3><p class="dim"></p></div><button class="go">Add preset</button></div>
+ <div class="grid"><div class="card"><div class="head"><h2>Codes</h2><span class="dim" id="upd"></span></div><div id="codes" class="scroll"></div>
+ <form class="form" id="f-code"><label class="w">Add a code<input name="code" maxlength="80" autocomplete="off"></label><button>Add</button></form></div>
+ <div class="stack"><div class="card"><div class="head"><h2>Timers</h2></div><div id="timers"></div>
+ <form class="form" id="f-timer"><label class="w">What for<input name="name" placeholder="Daily reward" maxlength="60" autocomplete="off"></label><label>Hours<input name="h" type="number" min="0" step="any" placeholder="0"></label><label>Minutes<input name="m" type="number" min="0" step="any" placeholder="0"></label><button>Start</button></form></div>
+ <div class="card"><div class="head"><h2>Goals</h2></div><div id="goals"></div>
+ <form class="form" id="f-goal"><label class="w">Goal<input name="name" placeholder="Get 1M coins" maxlength="60" autocomplete="off"></label><label>Have now<input name="now" type="number" step="any" placeholder="0"></label><label>Target<input name="target" type="number" step="any"></label><button>Add</button></form></div>
+ <div class="card"><div class="head"><h2>Jump back in</h2></div><div id="recent"></div></div></div></div>
 </section>
 <section id="p-macros" hidden>
- <div class="note" id="agree" hidden><b>Macros can get you banned</b><p>Some games ban them, and Roblox could act on your account too. Check the game's rules first. RoGrind doesn't hide macros.</p><button class="go">I get it</button></div>
- <h2>Your macros</h2><p class="dim">F6 starts or stops the one you picked. End stops it fast.</p><div id="macros"></div>
- <div class="form"><button class="go" id="rec">Record (F7)</button><button id="clicker">New auto-clicker</button><button id="holder">New key-holder</button></div>
- <form id="f-macro" hidden><h2>Edit macro</h2><input type="hidden" name="id">
+ <div class="card note" id="agree" hidden><h3>Macros can get you banned</h3><p>Some games ban them, and Roblox could act on your account too. Check the game's rules first. RoGrind doesn't hide macros.</p><button class="go">I get it</button></div>
+ <div class="card"><div class="head"><h2>Your macros</h2><span class="dim">F6 runs the one you picked</span></div><div id="macros"></div>
+ <div class="form"><button class="go" id="rec">Record (F7)</button><button id="clicker">New auto-clicker</button><button id="holder">New key-holder</button></div></div>
+ <form id="f-macro" class="card" style="margin-top:16px" hidden><h2 style="margin-bottom:10px">Edit macro</h2><input type="hidden" name="id">
   <label>Name<input name="name" maxlength="60" autocomplete="off"></label>
-  <div class="form"><label>Repeat (0 = until stopped)<input name="loops" type="number" min="0" value="1"></label><label>Speed<select name="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">2x</option><option value="4">4x</option></select></label><label>Works in<select name="place"></select></label></div>
+  <div class="form"><label>Repeats (0 is endless)<input name="loops" type="number" min="0" value="1"></label><label>Speed<select name="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">2x</option><option value="4">4x</option></select></label><label>Works in<select name="place"></select></label></div>
   <label style="margin-top:10px">Steps<textarea name="steps" spellcheck="false"></textarea></label>
   <p class="dim">One per line: click, rclick, key E, hold W 2000, wait 500. Times are in milliseconds.</p>
   <div class="form"><button class="go">Save macro</button><button type="button" id="cancel">Cancel</button></div></form>
 </section>
-<section id="p-today" hidden>
- <h2>Ready now</h2><div id="ready"></div><h2>Coming up</h2><div id="soon"></div><h2>Your games</h2><div id="recent"></div>
- <h2>Settings</h2><div class="form"><button id="pin"></button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p>
-</section>
-</main>
-<nav><button data-p="now" aria-current="page">Now</button><button data-p="macros">Macros</button><button data-p="today">Today</button></nav>
-<div id="toast" role="status" hidden></div>
+<section id="p-presets" hidden><h1>Presets</h1><p class="dim">One click adds timers, goals and macros for a game. Change anything after.</p>
+ <div class="lib" id="lib"></div><h2 style="margin-top:30px">For any other game</h2><p class="dim" id="anytxt"></p><div class="lib" id="kinds"></div></section>
+<section id="p-stats" hidden><h1>Stats</h1><div class="tiles" id="s1"></div>
+ <div class="grid"><div class="card"><div class="head"><h2>Last 7 days</h2><span class="dim" id="cmp"></span></div><div class="chart" id="chart"></div></div><div class="card"><div class="head"><h2>Most played</h2></div><div id="top"></div></div></div>
+ <div class="tiles" id="s2" style="margin-top:16px"></div><p class="dim" style="margin-top:12px">Counted while RoGrind is open.</p></section>
+<section id="p-phone" hidden><h1>Phone alerts</h1><p class="dim">Get a notification on your phone, even when you're away from your PC.</p>
+ <div class="card" id="ph-off" style="margin-top:16px"><h3>Connect your phone</h3><p style="margin:6px 0 14px">RoGrind uses ntfy, a free app for iPhone and Android. You don't need an account.</p><button class="go">Connect phone</button></div>
+ <div class="card" id="ph-on" style="margin-top:16px"><div class="phone"><div id="qr"></div><ol><li>Get <b>ntfy</b> from the App Store or Google Play.</li><li>In ntfy, tap <b>+</b> and type this name:<br><span class="topic" id="topic"></span></li><li>Tap <b>Subscribe</b>, then send a test.</li></ol></div>
+  <p class="dim" style="margin-top:12px">The code opens your alert page. Keep the name private: anyone who has it can see your alerts or send you fake ones.</p>
+  <div class="form"><button class="go" id="ph-test">Send a test</button><button id="ph-copy">Copy name</button><button id="ph-dis">Disconnect</button></div></div>
+ <div class="card" id="ph-kinds" style="margin-top:16px"><h3>Send me</h3><label class="check"><input type="checkbox" data-k="timers">Timers that are ready</label><label class="check"><input type="checkbox" data-k="goals">Goals I reach</label><label class="check"><input type="checkbox" data-k="macros">Macros that end</label></div>
+ <div class="card" style="margin-top:16px"><h3>App settings</h3><div class="form"><button id="pin"></button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div></section>
+</main></div><div id="toast" role="status" hidden></div>
 <script>
 const $=q=>document.querySelector(q);let tok=location.hash.slice(1),S=null,skew=0,seenDraft=null,keys={};
 try{if(tok)sessionStorage.t=tok;else tok=sessionStorage.t||''}catch{}
@@ -66,49 +99,73 @@ history.replaceState(null,'','/');
 function el(t,c,x,...k){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;e.append(...k);return e}
 function btn(x,f,c,label){const b=el('button',c,x);b.type='button';if(label){b.ariaLabel=label;b.title=label}b.onclick=f;return b}
 let tt;function toast(m){$('#toast').textContent=m;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,3500)}
-async function act(o){try{const r=await(await fetch('/api/do',{method:'POST',headers:{'X-RoGrind':tok},body:JSON.stringify(o)})).json();if(r.error){toast(r.error);return false}await load();return true}catch{toast("RoGrind isn't running. Open it again.");return false}}
-async function load(){try{const r=await fetch('/api/state',{headers:{'X-RoGrind':tok}});if(!r.ok)throw 0;S=await r.json();skew=S.now-Date.now()/1000;draw()}catch{$('#game').textContent='RoGrind is closed';$('#sub').textContent='Open RoGrind.exe again.'}}
+async function act(o){let r;try{r=await(await fetch('/api/do',{method:'POST',headers:{'X-RoGrind':tok},body:JSON.stringify(o)})).json()}catch{toast("RoGrind isn't running. Open it again.");return false}if(r.error){toast(r.error);return false}await load();return true}
+async function load(){let j;try{const r=await fetch('/api/state',{headers:{'X-RoGrind':tok}});if(!r.ok)throw 0;j=await r.json()}catch{$('#game').textContent='RoGrind is closed';$('#sub').textContent='Open RoGrind.exe again.';return}S=j;skew=S.now-Date.now()/1000;draw()}
 const now=()=>Date.now()/1000+skew,P=()=>S.cur.place;
 function dur(s){s=Math.max(0,Math.ceil(s));const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return d?`${d}d ${h}h`:h?`${h}h ${m}m`:m?`${m}m ${s%60}s`:`${s}s`}
-const fmt=n=>Math.abs(n)>=1e4?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n):n.toLocaleString('en');
-// only rebuild a list when its content changed, so buttons don't flicker
+function hrs(s){const m=Math.floor(s/60);return m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`}
+const fmt=n=>Math.abs(n)>=1e4?new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:2}).format(n):n.toLocaleString('en',{maximumFractionDigits:2});
+// only rebuild a piece when its content changed, so nothing flickers while you type
 function list(id,sig,rows,empty){sig=JSON.stringify(sig);if(keys[id]===sig)return;keys[id]=sig;const r=rows();$(id).replaceChildren(...(r.length?r:[el('p','dim',empty)]))}
-function timerRow(t){const n=el('span','num');n.dataset.end=t.endsAt;return el('div','row',null,el('div','t',null,el('div','',t.name),el('div','dim',t.game)),n,btn('Restart',()=>act({do:'timerStart',id:t.id})),btn('✕',()=>act({do:'delete',id:t.id}),'x','Delete '+t.name))}
-function tick(){if(!S)return;document.querySelectorAll('[data-end]').forEach(n=>{const l=n.dataset.end-now();n.textContent=l>0?dur(l):'Ready';n.classList.toggle('ready',l<=0)});
- const ts=S.d.timers||[];const rd=ts.filter(t=>t.endsAt<=now()),sn=ts.filter(t=>t.endsAt>now()).sort((a,b)=>a.endsAt-b.endsAt);
- list('#ready',rd,()=>rd.map(timerRow),'Nothing is ready yet.');list('#soon',sn,()=>sn.map(timerRow),'Start a timer on the Now tab and it shows up here.')}
-function draw(){const d=S.d,p=P(),g=S.game;
- $('#game').textContent=p?S.cur.name:'No game yet';
- $('#sub').textContent=p?(g?({allowed:'Macros allowed',not_allowed:'Macros not allowed here'}[g.macros]||'Macro rules unknown')+' · codes updated '+S.updated:'Macro rules unknown'):'Join a Roblox game and it shows up here.';
- $('#warn').hidden=!S.warn;$('#warn').textContent=S.warn;
+function pic(place,name){const u=S.icons?.[place];if(u){const i=el('img','pic');i.src=u;i.alt='';i.onerror=()=>i.replaceWith(el('div','pic',(name||'?')[0]));return i}return el('div','pic',(name||'–')[0])}
+const tile=(v,l)=>el('div','tile',null,el('div','big',v),el('div','dim',l));
+function timerRow(t){const n=el('span','num');n.dataset.end=t.endsAt;return el('div','row',null,el('div','t',null,el('div','',t.name),el('div','dim',t.game)),n,btn(t.endsAt?'Restart':'Start',()=>act({do:'timerStart',id:t.id}),t.endsAt?'':'go'),btn('✕',()=>act({do:'delete',id:t.id}),'x','Delete '+t.name))}
+function tick(){if(!S)return;document.querySelectorAll('[data-end]').forEach(n=>{const e=+n.dataset.end,l=e-now();n.textContent=!e?'':l>0?dur(l):'Ready';n.classList.toggle('ready',!!e&&l<=0)});
+ const up=(S.d.timers||[]).filter(t=>t.endsAt).sort((a,b)=>a.endsAt-b.endsAt),rd=up.filter(t=>t.endsAt<=now()).length,nx=up.find(t=>t.endsAt>now()),s=S.stats;
+ const v=[[hrs(s.today),'Played today'],[s.streak+(s.streak===1?' day':' days'),'Streak'],[rd,rd===1?'Timer ready':'Timers ready'],[nx?dur(nx.endsAt-now()):'None',nx?'Until '+nx.name:'Next timer']];
+ list('#tiles',v,()=>v.map(x=>tile(...x)));
+ if(P())$('#sub').replaceChildren(el('span','live-dot','Playing for '+hrs(now()-S.since)),' · '+({allowed:'Macros allowed',not_allowed:'Macros not allowed here'}[S.game?.macros]||'Macro rules unknown'))}
+function draw(){const d=S.d,p=P(),g=S.game,s=S.stats;
+ $('#game').textContent=p?S.cur.name:'Ready when you are';if(!p)$('#sub').textContent='Join a Roblox game and it shows up here.';
+ list('#pic',[p,S.icons?.[p]],()=>[p?pic(p,S.cur.name):pic(0,'?')]);
+ $('#warn').hidden=!S.warn;$('#warn').textContent=S.warn;$('#upd').textContent=g?.codes?.length?'Updated '+S.updated:'';
  const live=S.recording?'Recording what you do in Roblox':S.playing?S.playing+': '+S.playMsg:'';$('#live').hidden=!live;$('#live span').textContent=live;
+ const mine=x=>[...(x.timers||[]).map(t=>'t'+t.name),...(x.goals||[]).map(t=>'g'+t.name),...(x.macros||[]).map(t=>'m'+t.name)];
+ const own=place=>new Set([...(d.timers||[]).filter(x=>x.place===place).map(x=>'t'+x.name),...(d.goals||[]).filter(x=>x.place===place).map(x=>'g'+x.name),...(d.macros||[]).filter(x=>x.place===place).map(x=>'m'+x.name)]);
+ const any=x=>{const o=own(x.place);return mine(x.preset).some(n=>o.has(n))};
+ $('#tip').hidden=!(g&&!any(g));if(g){$('#tip h3').textContent='Set up '+g.name+' in one click';$('#tip p').textContent=g.preset.note}
  const cs=p?[...(g?.codes||[]),...((d.codes||{})[p]||[])].filter((c,i,a)=>a.findIndex(x=>x.code===c.code)===i):[];
  const mk=c=>d.marks[p+':'+c.code]||'';cs.sort((a,b)=>!!mk(a)-!!mk(b));
- list('#codes',[p,cs,cs.map(mk)],()=>cs.map(c=>{const m=mk(c);const a=k=>()=>act({do:'codeMark',place:p,code:c.code,mark:k});
+ list('#codes',[p,cs,cs.map(mk)],()=>cs.map(c=>{const m=mk(c),a=k=>()=>act({do:'codeMark',place:p,code:c.code,mark:k});
   return el('div','row'+(m?' off':''),null,el('div','t',null,el('div','code',c.code),el('div','dim',m==='used'?'You used this':m==='dead'?'Not working':c.reward)),
-  ...(m?[btn('Undo',a(''))]:[btn('Copy',async()=>{try{await navigator.clipboard.writeText(c.code);toast('Copied '+c.code)}catch{toast("Couldn't copy. Type it in: "+c.code)}},'go'),btn('Used',a('used')),btn('Dead',a('dead'))]))}),p?'No codes for this game yet. Add one below.':'Codes show up when you join a game.');
+  ...(m?[btn('Undo',a(''))]:[btn('Copy',()=>copy(c.code),'go'),btn('Used',a('used')),btn('Dead',a('dead'))]))}),p?'No codes for this game yet. Add one below.':'Codes show up when you join a game.');
  $('#f-code').hidden=!p;
  const ts=(d.timers||[]).filter(t=>!p||t.place===p||!t.place);list('#timers',ts,()=>ts.map(timerRow),'No timers yet.');
  const gs=(d.goals||[]).filter(x=>!p||x.place===p||!x.place);
- list('#goals',gs,()=>gs.map(x=>{const pc=Math.min(100,Math.max(0,x.now/x.target*100)),rate=(x.now-x.start)/(x.nowAt-x.startAt);
-  const eta=x.now>=x.target?'Done!':rate>0&&isFinite(rate)?'About '+dur((x.target-x.now)/rate)+' left at this pace':'Update it as you play to see time left';
-  const i=document.createElement('i');i.style.width=pc+'%';const inp=el('input');inp.type='number';inp.step='any';inp.value=x.now;inp.ariaLabel='Progress for '+x.name;inp.style.width='110px';
-  inp.onchange=()=>act({do:'goalSet',id:x.id,now:+inp.value||0});
-  return el('div','row',null,el('div','t',null,el('div','',x.name),el('div','bar',null,i),el('div','dim',fmt(x.now)+' of '+fmt(x.target)+'. '+eta)),inp,btn('✕',()=>act({do:'delete',id:x.id}),'x','Delete '+x.name))}),'No goals yet.');
- $('#agree').hidden=!!d.agreeAt;
- const ms=(d.macros||[]).filter(m=>!m.place||!p||m.place===p);
- list('#macros',[ms,d.active,S.playing],()=>ms.map(m=>{const on=S.playing===m.name;return el('div','row',null,el('div','t',null,el('div','',m.name),el('div','dim',(m.loops?m.loops+'x':'Until stopped')+(m.place?'':' · any game'))),
-  on?btn('Stop',()=>act({do:'macroStop'}),'stop'):btn('Play',()=>act({do:'macroPlay',id:m.id}),'go'),
-  m.id===d.active?el('span','ready','F6'):btn('Use F6',()=>act({do:'macroActive',id:m.id})),btn('Edit',()=>edit(m)),btn('✕',()=>confirmDel(m),'x','Delete '+m.name))}),'No macros yet. Record one, or start from an auto-clicker.');
+ const gv=gs.map(x=>{const r=x.playedAt>=30&&x.now>x.start?(x.now-x.start)/x.playedAt:0,est=Math.min(x.target,x.now+r*(x.played-x.playedAt));
+  return{id:x.id,name:x.name,now:x.now,pc:Math.round(Math.min(100,est/x.target*100)),txt:x.now>=x.target?'Reached!':est>=x.target?'You should be there. Update your number':r?`About ${fmt(est)} of ${fmt(x.target)}, ${hrs((x.target-est)/r)} of playing left`:`${fmt(x.now)} of ${fmt(x.target)}. Update it as you play`}});
+ if(!$('#goals').contains(document.activeElement))list('#goals',gv,()=>gv.map(x=>{const i=el('i');i.style.width=x.pc+'%';const inp=el('input');inp.type='number';inp.step='any';inp.value=x.now;inp.ariaLabel='Progress for '+x.name;inp.style.width='128px';
+  inp.onchange=()=>{const v=+inp.value||0;inp.blur();act({do:'goalSet',id:x.id,now:v})};
+  return el('div','row',null,el('div','t',null,el('div','',x.name),el('div','bar'+(x.pc>=100?' done':''),null,i),el('div','dim',x.txt)),inp,btn('✕',()=>act({do:'delete',id:x.id}),'x','Delete '+x.name))}),'No goals yet.');
+ const rs=(d.recent||[]).slice(0,5);list('#recent',[rs,S.icons],()=>rs.map(r=>el('div','row',null,pic(r.place,r.name),el('div','t',r.name),btn('Play',()=>act({do:'open',place:r.place})))),'Games you play show up here.');
+ $('#agree').hidden=!!d.agreeAt;const ms=(d.macros||[]).filter(m=>!m.place||!p||m.place===p);
+ const gn=pl=>(d.stats.names||{})[pl]||S.list.games.find(x=>x.place===pl)?.name||'One game';
+ list('#macros',[ms,d.active,S.playing],()=>ms.map(m=>el('div','row',null,el('div','t',null,el('div','',m.name),el('div','dim',(m.place?gn(m.place):'Any game')+' · '+(m.loops?m.loops+'x':'until stopped'))),
+  m.id===d.active?el('span','ready','F6'):btn('Use F6',()=>act({do:'macroActive',id:m.id})),btn('Edit',()=>edit(m)),
+  S.playing===m.name?btn('Stop',()=>act({do:'macroStop'}),'stop'):btn('Run',()=>act({do:'macroPlay',id:m.id}),'go'),btn('✕',()=>confirmDel(m),'x','Delete '+m.name))),'No macros yet. Record one, or add a preset.');
  $('#rec').textContent=S.recording?'Stop recording (F7)':'Record (F7)';$('#rec').className=S.recording?'stop':'go';
  if(seenDraft!==null&&S.draftN!==seenDraft){if(S.draft){tab('macros');edit({name:'New macro',loops:1,speed:1,place:p,steps:S.draft})}else toast('Nothing was recorded. Press keys or click inside Roblox.')}seenDraft=S.draftN;
- const rs=d.recent||[];list('#recent',rs,()=>rs.map(r=>el('div','row',null,el('div','t',r.name),btn('Play',()=>act({do:'open',place:r.place}),'go'))),'Games you play show up here.');
+ const has=x=>[[(x.timers||[]).length,'timer'],[(x.goals||[]).length,'goal'],[(x.macros||[]).length,'macro']].filter(y=>y[0]).map(([n,w])=>n+' '+w+(n>1?'s':'')).join(', ');
+ const G=S.list.games,full=G.map(x=>{const o=own(x.place);return mine(x.preset).every(n=>o.has(n))});
+ list('#lib',[G,full,S.icons],()=>G.map((x,i)=>el('div','card',null,el('div','top',null,pic(x.place,x.name),el('div','',null,el('h3','',x.name),el('div','dim',x.kind))),el('p','',x.preset.note),el('p','dim',has(x.preset)+((x.codes||[]).length?', '+x.codes.length+' codes':'')),
+  el('div','act',null,full[i]?btn('Added',()=>toast('You already have this one')):btn('Add preset',()=>act({do:'preset',place:x.place}).then(k=>k&&toast('Added to '+x.name)),'go'),btn('Play',()=>act({do:'open',place:x.place}))))));
+ $('#anytxt').textContent=p?'Adds to '+S.cur.name+'.':'Join a game first, then pick what kind it is.';
+ list('#kinds',[S.list.kinds,p],()=>Object.entries(S.list.kinds||{}).map(([k,x])=>el('div','card',null,el('h3','',k),el('p','',x.note),el('p','dim',has(x)),el('div','act',null,btn('Add preset',()=>act({do:'preset',place:p,name:k}).then(y=>y&&toast('Added to '+S.cur.name)),'go')))));
+ const st=d.stats,a1=[[hrs(s.weekSecs),'This week'],[hrs(s.all),'All time'],[s.streak+(s.streak===1?' day':' days'),'Streak (best '+s.best+')'],[hrs(st.longest),'Longest session']];list('#s1',a1,()=>a1.map(x=>tile(...x)));
+ const a2=[[fmt(s.games),'Games played'],[fmt(st.sessions),'Sessions'],[fmt(st.goals),'Goals reached'],[fmt(st.timers),'Timers finished'],[fmt(st.codes),'Codes used'],[fmt(st.runs),'Macro runs'],[fmt(st.presses),'Macro presses'],[st.sessions?hrs(s.all/st.sessions):'0m','Average session']];list('#s2',a2,()=>a2.map(x=>tile(...x)));
+ const mx=Math.max(60,...s.week.map(x=>x.secs)),df=s.weekSecs-s.lastWeek;$('#cmp').textContent=s.lastWeek?hrs(Math.abs(df))+(df>=0?' more':' less')+' than last week':'';
+ list('#chart',s.week,()=>s.week.map((x,n)=>{const i=el('i');i.style.height=x.secs/mx*140+'px';return el('div',n===6?'now':'',null,el('span','',x.secs?hrs(x.secs):''),i,el('span','',n===6?'Today':x.day))}));
+ list('#top',[s.top,S.icons],()=>s.top.map(x=>{const i=el('i');i.style.width=x.secs/s.top[0].secs*100+'%';return el('div','row',null,pic(x.place,x.name),el('div','t',null,el('div','',x.name||'A game'),el('div','bar',null,i)),el('span','num',hrs(x.secs)))}),'Play something and it shows up here.');
+ const ph=d.phone;$('#ph-off').hidden=ph.on;$('#ph-on').hidden=$('#ph-kinds').hidden=!ph.on;$('#topic').textContent=ph.topic;
+ list('#qr',S.qr||0,()=>{if(!S.qr)return[];const t=document.createElement('div');t.innerHTML='<svg viewBox="-4 -4 37 37" role="img" aria-label="QR code for your alert page" shape-rendering="crispEdges"><path/></svg>';t.querySelector('path').setAttribute('d',S.qr.flatMap((r,y)=>[...r].map((c,x)=>c==='1'?`M${x} ${y}h1v1h-1z`:'')).join(''));return[t.firstChild]});
+ document.querySelectorAll('[data-k]').forEach(c=>c.checked=!ph.skip?.[c.dataset.k]);
  $('#pin').textContent=d.pin?'Stop keeping on top':'Keep on top of games';$('#ver').textContent='Version '+S.version;tick()}
+async function copy(x){try{await navigator.clipboard.writeText(x);toast('Copied '+x)}catch{toast("Couldn't copy. Type it in: "+x)}}
 let del;function confirmDel(m){if(del===m.id){del=null;act({do:'delete',id:m.id})}else{del=m.id;toast('Press ✕ again to delete '+m.name);setTimeout(()=>del=null,3500)}}
-function edit(m){const f=$('#f-macro').elements,o=[[0,'Any game']];if(P())o.push([P(),S.cur.name]);if(m.place&&m.place!==P())o.push([m.place,(S.d.recent||[]).find(r=>r.place===m.place)?.name||'Saved game']);
+function edit(m){const f=$('#f-macro').elements,o=[[0,'Any game']];if(P())o.push([P(),S.cur.name]);if(m.place&&m.place!==P())o.push([m.place,(S.d.stats.names||{})[m.place]||S.list.games.find(x=>x.place===m.place)?.name||'Saved game']);
  f.place.replaceChildren(...o.map(([v,n])=>{const e=el('option','',n);e.value=v;return e}));f.id.value=m.id||'';f.name.value=m.name;f.loops.value=m.loops;f.speed.value=m.speed;f.place.value=m.place||0;f.steps.value=m.steps;$('#f-macro').hidden=false;$('#f-macro').scrollIntoView({block:'start'});f.name.focus({preventScroll:true});f.name.select()}
-function tab(n){document.querySelectorAll('nav button').forEach(b=>b.dataset.p===n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));for(const s of['now','macros','today'])$('#p-'+s).hidden=s!==n;scrollTo(0,0)}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.p));
+function tab(n){document.querySelectorAll('aside button').forEach(b=>b.dataset.p===n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));for(const s of['home','macros','presets','stats','phone'])$('#p-'+s).hidden=s!==n;scrollTo(0,0)}
+document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>tab(b.dataset.p));
 function form(id,f){$(id).onsubmit=async e=>{e.preventDefault();if(!S)return;const x=e.target;if(await f(x.elements))x.reset()}}
 form('#f-code',f=>act({do:'codeAdd',place:P(),code:f.code.value}));
 form('#f-timer',f=>act({do:'timerAdd',place:P(),name:f.name.value,minutes:(+f.h.value||0)*60+(+f.m.value||0)}));
@@ -116,7 +173,10 @@ form('#f-goal',f=>act({do:'goalAdd',place:P(),name:f.name.value,now:+f.now.value
 form('#f-macro',async f=>{const ok=await act({do:'macroSave',id:f.id.value,name:f.name.value,loops:Math.floor(+f.loops.value||0),speed:+f.speed.value,place:+f.place.value,steps:f.steps.value});if(ok){$('#f-macro').hidden=true;toast('Saved');scrollTo(0,0)}return ok});
 $('#cancel').onclick=()=>$('#f-macro').hidden=true;$('#rec').onclick=()=>act({do:'record',on:!S.recording});
 $('#clicker').onclick=()=>edit({name:'Auto-clicker',loops:0,speed:1,place:P(),steps:'click\nwait 100'});$('#holder').onclick=()=>edit({name:'Hold W',loops:0,speed:1,place:P(),steps:'hold W 2000\nwait 100'});
-$('#agree button').onclick=()=>act({do:'agree'});$('#live button').onclick=()=>S.recording?act({do:'record',on:false}):act({do:'macroStop'});
+$('#agree button').onclick=()=>act({do:'agree'});$('#live button').onclick=()=>act(S.recording?{do:'record',on:false}:{do:'macroStop'});
+$('#tip button').onclick=()=>act({do:'preset',place:P()}).then(k=>k&&toast('Preset added'));
+$('#ph-off button').onclick=()=>act({do:'phoneOn'});$('#ph-test').onclick=()=>act({do:'phoneTest'}).then(k=>k&&toast('Sent. Check your phone'));$('#ph-copy').onclick=()=>copy(S.d.phone.topic);$('#ph-dis').onclick=()=>act({do:'phoneOff'});
+document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>act({do:'phoneSkip',name:c.dataset.k,on:c.checked}));
 $('#pin').onclick=()=>act({do:'pin',on:!S.d.pin});$('#quit').onclick=async()=>{if(await act({do:'quit'}))window.close()};
 load();setInterval(load,1500);setInterval(tick,500);
 </script></body></html>

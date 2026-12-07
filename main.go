@@ -43,6 +43,36 @@ type Goal struct {
 	StartAt int64   `json:"startAt"`
 	Now     float64 `json:"now"`
 	NowAt   int64   `json:"nowAt"`
+	// seconds actually spent in the game: total, and at the last update
+	Played   int64 `json:"played"`
+	PlayedAt int64 `json:"playedAt"`
+	Hit      bool  `json:"hit"`
+	Guessed  bool  `json:"guessed"`
+}
+
+// guess estimates progress from how fast it grew per second played.
+func (g *Goal) guess() float64 {
+	if g.PlayedAt < 30 || g.Now <= g.Start {
+		return g.Now
+	}
+	return g.Now + (g.Now-g.Start)/float64(g.PlayedAt)*float64(g.Played-g.PlayedAt)
+}
+
+type Preset struct {
+	Note   string `json:"note"`
+	Timers []struct {
+		Name string  `json:"name"`
+		Mins float64 `json:"mins"`
+	} `json:"timers"`
+	Goals []struct {
+		Name   string  `json:"name"`
+		Target float64 `json:"target"`
+	} `json:"goals"`
+	Macros []struct {
+		Name  string `json:"name"`
+		Loops int    `json:"loops"`
+		Steps string `json:"steps"`
+	} `json:"macros"`
 }
 type Macro struct {
 	ID    string  `json:"id"`
@@ -61,6 +91,8 @@ type Game struct {
 	Name   string `json:"name"`
 	Macros string `json:"macros"` // allowed, not_allowed, unknown
 	Codes  []Code `json:"codes"`
+	Kind   string `json:"kind"`
+	Preset Preset `json:"preset"`
 }
 type Recent struct {
 	Place int64  `json:"place"`
@@ -77,10 +109,13 @@ type Data struct {
 	Active  string            `json:"active"`
 	Pin     bool              `json:"pin"`
 	AgreeAt int64             `json:"agreeAt"`
+	Stats   Stats             `json:"stats"`
+	Phone   Phone             `json:"phone"`
 }
 type GameList struct {
-	Updated string `json:"updated"`
-	Games   []Game `json:"games"`
+	Updated string            `json:"updated"`
+	Games   []Game            `json:"games"`
+	Kinds   map[string]Preset `json:"kinds"`
 }
 
 type app struct {
@@ -95,6 +130,8 @@ type app struct {
 	draft  string
 	draftN int
 	play   player
+	icons  map[int64]string
+	since  int64 // when this session started
 }
 
 func newID() string { b := make([]byte, 8); rand.Read(b); return hex.EncodeToString(b) }
@@ -115,6 +152,16 @@ func (a *app) load() {
 	if a.d.Marks == nil {
 		a.d.Marks = map[string]string{}
 	}
+	if a.d.Stats.Days == nil {
+		a.d.Stats.Days = map[string]map[int64]int64{}
+	}
+	if a.d.Stats.Total == nil {
+		a.d.Stats.Total = map[int64]int64{}
+	}
+	if a.d.Stats.Names == nil {
+		a.d.Stats.Names = map[int64]string{}
+	}
+	a.icons = map[int64]string{}
 	b, _ = files.ReadFile("data/games.json")
 	json.Unmarshal(b, &a.list)
 }
@@ -165,7 +212,7 @@ func (a *app) watch(dir string) {
 			if seen != 0 {
 				seen = 0
 				a.mu.Lock()
-				a.cur = Recent{}
+				a.cur, a.since = Recent{}, 0
 				a.mu.Unlock()
 			}
 			continue
@@ -192,7 +239,12 @@ func (a *app) watch(dir string) {
 		if g := a.game(r.Place); g != nil {
 			r.Name = g.Name
 		}
+		if a.cur.Place != r.Place {
+			a.since = r.At
+			a.d.Stats.Sessions++
+		}
 		a.cur = r
+		a.d.Stats.Names[r.Place] = r.Name
 		list := []Recent{r}
 		for _, x := range a.d.Recent {
 			if x.Place != r.Place && len(list) < 12 {
@@ -206,18 +258,66 @@ func (a *app) watch(dir string) {
 }
 
 func (a *app) tick() {
-	for ; ; time.Sleep(time.Second) {
-		now := time.Now().Unix()
+	last := time.Now()
+	for n := 1; ; n++ {
+		time.Sleep(time.Second)
+		t := time.Now()
+		gap := int64(t.Sub(last).Round(time.Second) / time.Second)
+		last = t
+		if gap > 10 {
+			gap = 0 // the PC was asleep
+		}
 		a.mu.Lock()
-		for i := range a.d.Timers {
-			t := &a.d.Timers[i]
-			if t.EndsAt > 0 && t.EndsAt <= now && !t.Notified {
-				t.Notified = true
-				a.save()
-				go notify(t.Name+" is ready", t.Game)
-			}
+		a.second(t, gap)
+		if n%60 == 0 && a.cur.Place != 0 {
+			a.save()
 		}
 		a.mu.Unlock()
+	}
+}
+
+// second moves everything forward. a.mu must be held.
+func (a *app) second(t time.Time, gap int64) {
+	a.d.Stats.add(t, a.cur.Place, gap)
+	if a.since > 0 {
+		a.d.Stats.Longest = max(a.d.Stats.Longest, t.Unix()-a.since)
+	}
+	for i := range a.d.Timers {
+		x := &a.d.Timers[i]
+		if x.EndsAt > 0 && x.EndsAt <= t.Unix() && !x.Notified {
+			x.Notified = true
+			a.d.Stats.Timers++
+			a.save()
+			a.alert("timers", x.Name+" is ready", x.Game)
+		}
+	}
+	for i := range a.d.Goals {
+		g := &a.d.Goals[i]
+		if a.cur.Place == 0 || (g.Place != 0 && g.Place != a.cur.Place) {
+			continue
+		}
+		g.Played += gap
+		if !g.Hit && !g.Guessed && g.guess() >= g.Target {
+			g.Guessed = true
+			a.save()
+			a.alert("goals", "You probably reached "+g.Name, "At your pace you should be there. Check in "+g.Game+".")
+		}
+	}
+}
+
+func (a *app) macroEnded(name string) func(string, int64) {
+	return func(end string, presses int64) {
+		panicKey(false)
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if presses > 0 {
+			a.d.Stats.Runs++
+			a.d.Stats.Presses += presses
+			a.save()
+		}
+		if end != "Stopped" {
+			a.alert("macros", name+" ended", end)
+		}
 	}
 }
 
@@ -250,7 +350,7 @@ func (a *app) startMacro(id string) error {
 			return e
 		}
 		panicKey(true)
-		if !a.play.start(device{}, m.Name, ops, m.Loops, m.Speed, 15*time.Second, func() { panicKey(false) }) {
+		if !a.play.start(device{}, m.Name, ops, m.Loops, m.Speed, 15*time.Second, a.macroEnded(m.Name)) {
 			return errors.New("A macro is already running")
 		}
 		return nil
@@ -371,11 +471,22 @@ func (a *app) do(q request) error {
 		if !(q.Target > q.Now) {
 			return errors.New("The goal has to be bigger than what you have now")
 		}
-		a.d.Goals = append(a.d.Goals, Goal{newID(), q.Place, a.gameName(q.Place), name, q.Target, q.Now, now, q.Now, now})
+		a.d.Goals = append(a.d.Goals, Goal{ID: newID(), Place: q.Place, Game: a.gameName(q.Place), Name: name, Target: q.Target, Start: q.Now, StartAt: now, Now: q.Now, NowAt: now})
 	case "goalSet":
 		for i := range a.d.Goals {
 			if g := &a.d.Goals[i]; g.ID == q.ID {
-				g.Now, g.NowAt = q.Now, now
+				if g.NowAt == g.StartAt && g.Now == 0 && g.Start == 0 && g.Played < 30 {
+					g.Start = q.Now // first number after adding a preset
+					g.Played = 0
+				}
+				g.Now, g.NowAt, g.PlayedAt, g.Guessed = q.Now, now, g.Played, false
+				if g.Now < g.Target {
+					g.Hit = false
+				} else if !g.Hit {
+					g.Hit = true
+					a.d.Stats.Goals++
+					a.alert("goals", "Goal reached: "+g.Name, g.Game)
+				}
 			}
 		}
 	case "codeAdd":
@@ -392,6 +503,9 @@ func (a *app) do(q request) error {
 	case "codeMark":
 		k := fmt.Sprintf("%d:%s", q.Place, q.Code)
 		if q.Mark == "used" || q.Mark == "dead" {
+			if q.Mark == "used" && a.d.Marks[k] != "used" {
+				a.d.Stats.Codes++
+			}
 			a.d.Marks[k] = q.Mark
 		} else {
 			delete(a.d.Marks, k)
@@ -444,6 +558,34 @@ func (a *app) do(q request) error {
 		if a.d.Active == q.ID {
 			a.d.Active = ""
 		}
+	case "preset":
+		if e := a.addPreset(q.Place, q.Name); e != nil {
+			return e
+		}
+	case "phoneOn":
+		if a.d.Phone.Topic == "" {
+			a.d.Phone.Topic = newTopic()
+		}
+		a.d.Phone.On = true
+	case "phoneOff":
+		a.d.Phone = Phone{}
+	case "phoneSkip":
+		if a.d.Phone.Skip == nil {
+			a.d.Phone.Skip = map[string]bool{}
+		}
+		a.d.Phone.Skip[clip(q.Name, 20)] = !q.On
+	case "phoneTest":
+		if !a.d.Phone.On {
+			return errors.New("Connect your phone first")
+		}
+		topic := a.d.Phone.Topic
+		a.mu.Unlock()
+		e := sendPhone(topic, "RoGrind is connected", "You'll get your alerts here.")
+		a.mu.Lock()
+		if e != nil {
+			return errors.New("Couldn't send it. Check your internet and try again")
+		}
+		return nil
 	case "macroActive":
 		a.d.Active = q.ID
 	case "macroPlay":
@@ -481,7 +623,11 @@ func (a *app) state() map[string]any {
 	defer a.mu.Unlock()
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
-		"warn": a.warn, "version": version, "now": time.Now().Unix()}
+		"warn": a.warn, "version": version, "now": time.Now().Unix(),
+		"list": a.list, "icons": a.icons, "since": a.since, "stats": a.d.Stats.view(time.Now())}
+	if a.d.Phone.On {
+		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
+	}
 	// copy through JSON now, while nothing else can change it
 	b, _ := json.Marshal(st)
 	return map[string]any{"raw": json.RawMessage(b)}
@@ -537,7 +683,7 @@ func (a *app) handler() http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data: https://*.rbxcdn.com; frame-ancestors 'none'")
 		m.ServeHTTP(w, r)
 	})
 }
@@ -567,7 +713,7 @@ func main() {
 	a := &app{path: filepath.Join(dir, "data.json"), token: newID() + newID()}
 	a.load()
 	go http.Serve(ln, a.handler())
-	go a.refreshList()
+	go func() { a.refreshList(); a.loadIcons() }()
 	go a.watch(logs)
 	go a.tick()
 	runPlatform(a)

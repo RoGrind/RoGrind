@@ -20,8 +20,8 @@ jobs:
           cache: false
       - run: go test ./...
       - run: |
-          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=1.0.$GITHUB_RUN_NUMBER" -o RoGrind.exe .
+          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.repo=$GITHUB_REPOSITORY -X main.version=1.1.$GITHUB_RUN_NUMBER" -o RoGrind.exe .
           sha256sum RoGrind.exe > SHA256SUMS.txt
-      - run: gh release create "v1.0.$GITHUB_RUN_NUMBER" RoGrind.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "RoGrind 1.0.$GITHUB_RUN_NUMBER" --notes "Download RoGrind.exe below and run it."
+      - run: gh release create "v1.1.$GITHUB_RUN_NUMBER" RoGrind.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "RoGrind 1.1.$GITHUB_RUN_NUMBER" --notes "Download RoGrind.exe below and run it."
         env:
           GH_TOKEN: ${{ github.token }}

@@ -2,8 +2,240 @@
  "updated": "2026-12-07",
  "games": [
   {
+   "place": 8737899170,
+   "name": "Pet Simulator 99",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Clicker, check-ins and a coin goal.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     },
+     {
+      "name": "Check trading plaza",
+      "mins": 60
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M coins",
+      "target": 1000000.0
+     },
+     {
+      "name": "Next rebirth",
+      "target": 1
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "loops": 0,
+      "steps": "click\nwait 100"
+     }
+    ]
+   }
+  },
+  {
+   "place": 1537690962,
+   "name": "Bee Swarm Simulator",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [
+    {
+     "code": "FOURtunate",
+     "reward": "Marshmallow Bee and more (join the group)"
+    },
+    {
+     "code": "15MMembers",
+     "reward": "Red Balloon, boosts and more (join the group)"
+    },
+    {
+     "code": "38217",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "BeesBuzz123",
+     "reward": "Cloud Vial, Bitterberries, Gumdrops"
+    },
+    {
+     "code": "ClubBean",
+     "reward": "Magic Bean, field boosts (join the group)"
+    },
+    {
+     "code": "BopMaster",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Connoisseur",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Crawlers",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Roof",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Wax",
+     "reward": "5 Tickets, 5,000 Honey"
+    },
+    {
+     "code": "Nectar",
+     "reward": "5,000 Honey"
+    }
+   ],
+   "preset": {
+    "note": "Dispenser timers and a field-walking macro.",
+    "timers": [
+     {
+      "name": "Wealth Clock",
+      "mins": 60
+     },
+     {
+      "name": "Blueberry dispenser",
+      "mins": 240
+     },
+     {
+      "name": "Strawberry dispenser",
+      "mins": 240
+     },
+     {
+      "name": "Royal Jelly dispenser",
+      "mins": 1320
+     }
+    ],
+    "goals": [
+     {
+      "name": "1B honey",
+      "target": 1000000000.0
+     },
+     {
+      "name": "50 bees",
+      "target": 50
+     }
+    ],
+    "macros": [
+     {
+      "name": "Square field run",
+      "loops": 0,
+      "steps": "# Stand in the middle of a small field with your tool out\nmdown\nhold W 900\nhold D 900\nhold S 900\nhold A 900\nmup"
+     }
+    ]
+   }
+  },
+  {
+   "place": 72858262610964,
+   "name": "Tap Simulator REBORN",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Two tapping speeds and rebirth goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M taps",
+      "target": 1000000.0
+     },
+     {
+      "name": "10 rebirths",
+      "target": 10
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "loops": 0,
+      "steps": "click\nwait 100"
+     },
+     {
+      "name": "Fast clicker",
+      "loops": 0,
+      "steps": "click\nwait 30"
+     }
+    ]
+   }
+  },
+  {
+   "place": 2202352383,
+   "name": "Super Power Training Simulator",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Training clicker and power goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M fist strength",
+      "target": 1000000.0
+     },
+     {
+      "name": "1M body toughness",
+      "target": 1000000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "loops": 0,
+      "steps": "click\nwait 100"
+     }
+    ]
+   }
+  },
+  {
+   "place": 3623096087,
+   "name": "Muscle Legends",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Lifting clicker and rebirth goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M strength",
+      "target": 1000000.0
+     },
+     {
+      "name": "10 rebirths",
+      "target": 10
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "loops": 0,
+      "steps": "click\nwait 100"
+     }
+    ]
+   }
+  },
+  {
    "place": 2753915549,
    "name": "Blox Fruits",
+   "kind": "Grinding",
    "macros": "unknown",
    "codes": [
     {
@@ -82,62 +314,42 @@
      "code": "fudd10_v2",
      "reward": "2 Beli"
     }
-   ]
-  },
-  {
-   "place": 1537690962,
-   "name": "Bee Swarm Simulator",
-   "macros": "unknown",
-   "codes": [
-    {
-     "code": "FOURtunate",
-     "reward": "Marshmallow Bee and more (join the group)"
-    },
-    {
-     "code": "15MMembers",
-     "reward": "Red Balloon, boosts and more (join the group)"
-    },
-    {
-     "code": "38217",
-     "reward": "5 Tickets"
-    },
-    {
-     "code": "BeesBuzz123",
-     "reward": "Cloud Vial, Bitterberries, Gumdrops"
-    },
-    {
-     "code": "ClubBean",
-     "reward": "Magic Bean, field boosts (join the group)"
-    },
-    {
-     "code": "BopMaster",
-     "reward": "5 Tickets"
-    },
-    {
-     "code": "Connoisseur",
-     "reward": "5 Tickets"
-    },
-    {
-     "code": "Crawlers",
-     "reward": "5 Tickets"
-    },
-    {
-     "code": "Roof",
-     "reward": "5 Tickets"
-    },
-    {
-     "code": "Wax",
-     "reward": "5 Tickets, 5,000 Honey"
-    },
-    {
-     "code": "Nectar",
-     "reward": "5,000 Honey"
-    }
-   ]
+   ],
+   "preset": {
+    "note": "Fruit timers, level goal and an attack clicker.",
+    "timers": [
+     {
+      "name": "Fruit dealer restock",
+      "mins": 240
+     },
+     {
+      "name": "Random fruit",
+      "mins": 120
+     }
+    ],
+    "goals": [
+     {
+      "name": "Level 700",
+      "target": 700
+     },
+     {
+      "name": "1M Beli",
+      "target": 1000000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Steady clicker",
+      "loops": 0,
+      "steps": "click\nwait 300"
+     }
+    ]
+   }
   },
   {
    "place": 16732694052,
    "name": "Fisch",
+   "kind": "Fishing",
    "macros": "unknown",
    "codes": [
     {
@@ -148,7 +360,338 @@
      "code": "CARBON",
      "reward": "Carbon bobber"
     }
+   ],
+   "preset": {
+    "note": "Casting macro and level goal.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "Level 100",
+      "target": 100
+     },
+     {
+      "name": "100K cash",
+      "target": 100000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Cast only",
+      "loops": 0,
+      "steps": "# Casts once. You still reel it in yourself\nmdown\nwait 900\nmup\nwait 12000"
+     }
+    ]
+   }
+  },
+  {
+   "place": 121864768012064,
+   "name": "Fish It!",
+   "kind": "Fishing",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Hold-click macro and fishing goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "100K coins",
+      "target": 100000.0
+     },
+     {
+      "name": "100 fish",
+      "target": 100
+     }
+    ],
+    "macros": [
+     {
+      "name": "Hold click",
+      "loops": 0,
+      "steps": "mdown\nwait 2000\nmup\nwait 50"
+     }
+    ]
+   }
+  },
+  {
+   "place": 15532962292,
+   "name": "Sol's RNG",
+   "kind": "RNG",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Roll goals and check-in timers.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     },
+     {
+      "name": "Check merchant",
+      "mins": 30
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K rolls",
+      "target": 10000.0
+     },
+     {
+      "name": "100K rolls",
+      "target": 100000.0
+     }
+    ],
+    "macros": []
+   }
+  },
+  {
+   "place": 107778070777162,
+   "name": "Steal An Egg",
+   "kind": "Collecting",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Cash and rebirth goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M cash",
+      "target": 1000000.0
+     },
+     {
+      "name": "10 rebirths",
+      "target": 10
+     }
+    ],
+    "macros": []
+   }
+  },
+  {
+   "place": 109983668079237,
+   "name": "Steal a Brainrot",
+   "kind": "Collecting",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Cash and rebirth goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M cash",
+      "target": 1000000.0
+     },
+     {
+      "name": "5 rebirths",
+      "target": 5
+     }
+    ],
+    "macros": []
+   }
+  },
+  {
+   "place": 920587237,
+   "name": "Adopt Me!",
+   "kind": "Collecting",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Login and pet timers.",
+    "timers": [
+     {
+      "name": "Daily login",
+      "mins": 1440
+     },
+     {
+      "name": "Check pet needs",
+      "mins": 20
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K bucks",
+      "target": 10000.0
+     },
+     {
+      "name": "Make a neon",
+      "target": 4
+     }
+    ],
+    "macros": []
+   }
+  },
+  {
+   "place": 13775256536,
+   "name": "Toilet Tower Defense",
+   "kind": "Tower defense",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Coin and win goals.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K coins",
+      "target": 10000.0
+     },
+     {
+      "name": "100 wins",
+      "target": 100
+     }
+    ],
+    "macros": []
+   }
+  }
+ ],
+ "kinds": {
+  "Simulator": {
+   "note": "Clicker, daily timer, coin and rebirth goals.",
+   "timers": [
+    {
+     "name": "Daily check-in",
+     "mins": 1440
+    }
+   ],
+   "goals": [
+    {
+     "name": "1M coins",
+     "target": 1000000.0
+    },
+    {
+     "name": "10 rebirths",
+     "target": 10
+    }
+   ],
+   "macros": [
+    {
+     "name": "Auto-clicker",
+     "loops": 0,
+     "steps": "click\nwait 100"
+    },
+    {
+     "name": "Hold click",
+     "loops": 0,
+     "steps": "mdown\nwait 2000\nmup\nwait 50"
+    }
+   ]
+  },
+  "Incremental": {
+   "note": "Slow clicker and a check-back timer.",
+   "timers": [
+    {
+     "name": "Check upgrades",
+     "mins": 15
+    }
+   ],
+   "goals": [
+    {
+     "name": "Next prestige",
+     "target": 1
+    }
+   ],
+   "macros": [
+    {
+     "name": "Steady clicker",
+     "loops": 0,
+     "steps": "click\nwait 300"
+    }
+   ]
+  },
+  "Tycoon": {
+   "note": "Collect timer and cash goals.",
+   "timers": [
+    {
+     "name": "Collect cash",
+     "mins": 10
+    },
+    {
+     "name": "Daily check-in",
+     "mins": 1440
+    }
+   ],
+   "goals": [
+    {
+     "name": "1M cash",
+     "target": 1000000.0
+    },
+    {
+     "name": "First rebirth",
+     "target": 1
+    }
+   ],
+   "macros": [
+    {
+     "name": "Tap E",
+     "loops": 0,
+     "steps": "key E\nwait 500"
+    }
+   ]
+  },
+  "RNG": {
+   "note": "Roll goals and a tap-E macro.",
+   "timers": [
+    {
+     "name": "Daily check-in",
+     "mins": 1440
+    }
+   ],
+   "goals": [
+    {
+     "name": "10K rolls",
+     "target": 10000.0
+    }
+   ],
+   "macros": [
+    {
+     "name": "Tap E",
+     "loops": 0,
+     "steps": "key E\nwait 500"
+    }
+   ]
+  },
+  "Fishing": {
+   "note": "Hold-click macro and fish goals.",
+   "timers": [
+    {
+     "name": "Daily check-in",
+     "mins": 1440
+    }
+   ],
+   "goals": [
+    {
+     "name": "100 fish",
+     "target": 100
+    }
+   ],
+   "macros": [
+    {
+     "name": "Hold click",
+     "loops": 0,
+     "steps": "mdown\nwait 2000\nmup\nwait 50"
+    }
    ]
   }
- ]
+ }
 }
