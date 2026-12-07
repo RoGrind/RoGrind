@@ -91,7 +91,7 @@ textarea{font-family:Consolas,monospace;min-height:170px;resize:vertical}label{d
   <p class="dim" style="margin-top:12px">The code opens your alert page. Keep the name private: anyone who has it can see your alerts or send you fake ones.</p>
   <div class="form"><button class="go" id="ph-test">Send a test</button><button id="ph-copy">Copy name</button><button id="ph-dis">Disconnect</button></div></div>
  <div class="card" id="ph-kinds" style="margin-top:16px"><h3>Send me</h3><label class="check"><input type="checkbox" data-k="timers">Timers that are ready</label><label class="check"><input type="checkbox" data-k="goals">Goals I reach</label><label class="check"><input type="checkbox" data-k="macros">Macros that end</label></div>
- <div class="card" style="margin-top:16px"><h3>App settings</h3><div class="form"><button id="pin"></button><button id="chk">Check for updates</button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div></section>
+ <div class="card" style="margin-top:16px"><h3>App settings</h3><div class="form"><button id="pin"></button><button id="boot"></button><button id="chk">Check for updates</button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div></section>
 </main></div><div id="toast" role="status" hidden></div>
 <script>
 const $=q=>document.querySelector(q);let tok=location.hash.slice(1),S=null,skew=0,seenDraft=null,keys={};
@@ -161,7 +161,7 @@ function draw(){const d=S.d,p=P(),g=S.game,s=S.stats;
  const ph=d.phone;$('#ph-off').hidden=ph.on;$('#ph-on').hidden=$('#ph-kinds').hidden=!ph.on;$('#topic').textContent=ph.topic;
  list('#qr',S.qr||0,()=>{if(!S.qr)return[];const t=document.createElement('div');t.innerHTML='<svg viewBox="-4 -4 37 37" role="img" aria-label="QR code for your alert page" shape-rendering="crispEdges"><path/></svg>';t.querySelector('path').setAttribute('d',S.qr.flatMap((r,y)=>[...r].map((c,x)=>c==='1'?`M${x} ${y}h1v1h-1z`:'')).join(''));return[t.firstChild]});
  document.querySelectorAll('[data-k]').forEach(c=>c.checked=!ph.skip?.[c.dataset.k]);
- $('#pin').textContent=d.pin?'Stop keeping on top':'Keep on top of games';$('#ver').textContent='Version '+S.version;tick()}
+ $('#boot').hidden=!S.installed;$('#boot').textContent=S.startup?'Stop opening with Windows':'Open when Windows starts';$('#pin').textContent=d.pin?'Stop keeping on top':'Keep on top of games';$('#ver').textContent='Version '+S.version;tick()}
 async function copy(x){try{await navigator.clipboard.writeText(x);toast('Copied '+x)}catch{toast("Couldn't copy. Type it in: "+x)}}
 let del;function confirmDel(m){if(del===m.id){del=null;act({do:'delete',id:m.id})}else{del=m.id;toast('Press ✕ again to delete '+m.name);setTimeout(()=>del=null,3500)}}
 function edit(m){const f=$('#f-macro').elements,o=[[0,'Any game']];if(P())o.push([P(),S.cur.name]);if(m.place&&m.place!==P())o.push([m.place,(S.d.stats.names||{})[m.place]||S.list.games.find(x=>x.place===m.place)?.name||'Saved game']);
@@ -180,6 +180,6 @@ $('#tip button').onclick=()=>act({do:'preset',place:P()}).then(k=>k&&toast('Pres
 $('#ph-off button').onclick=()=>act({do:'phoneOn'});$('#ph-test').onclick=()=>act({do:'phoneTest'}).then(k=>k&&toast('Sent. Check your phone'));$('#ph-copy').onclick=()=>copy(S.d.phone.topic);$('#ph-dis').onclick=()=>act({do:'phoneOff'});
 document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>act({do:'phoneSkip',name:c.dataset.k,on:c.checked}));
 $('#newver button').onclick=e=>{e.target.disabled=true;e.target.textContent='Updating…';act({do:'update'})};$('#chk').onclick=()=>act({do:'updateCheck'}).then(k=>k&&toast(S.newTag?'A new version is ready':"You're up to date"));
-$('#pin').onclick=()=>act({do:'pin',on:!S.d.pin});$('#quit').onclick=async()=>{if(await act({do:'quit'}))window.close()};
+$('#boot').onclick=()=>act({do:'startup',on:!S.startup});$('#pin').onclick=()=>act({do:'pin',on:!S.d.pin});$('#quit').onclick=async()=>{if(await act({do:'quit'}))window.close()};
 load();setInterval(load,1500);setInterval(tick,500);
 </script></body></html>

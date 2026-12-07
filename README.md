@@ -6,7 +6,7 @@
 
 ## Download
 
-Get **RoGrind.exe** from [Releases](../../releases/latest) and run it. Windows may say "Windows protected your PC" because the app isn't signed yet. You can read all the code here, and check the file against `SHA256SUMS.txt`.
+Get **RoGrind-Setup.exe** from [Releases](https://github.com/RoGrind/RoGrind/releases/latest) and run it. (**RoGrind.exe** is the same app without installing.) Windows may say "Windows protected your PC" because the app isn't signed yet. You can read all the code here, and check the file against `SHA256SUMS.txt`.
 
 Updates install from inside the app: click **Update now** when one shows up.
 

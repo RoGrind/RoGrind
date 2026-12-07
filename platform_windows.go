@@ -209,6 +209,7 @@ func showWindow(url string, pin bool) {
 			time.Sleep(200 * time.Millisecond)
 			if h := ourWindow(); h != 0 {
 				topmost(h, pin)
+				brand(h)
 				return
 			}
 		}
@@ -474,7 +475,9 @@ func runPlatform(a *app) {
 	pin := a.d.Pin
 	a.mu.Unlock()
 	closeWindow()
-	showWindow(a.url(), pin)
+	if len(os.Args) < 2 || os.Args[1] != "--quiet" {
+		showWindow(a.url(), pin)
+	}
 
 	var kh, mh uintptr
 	for {

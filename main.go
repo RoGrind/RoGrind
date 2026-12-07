@@ -605,6 +605,8 @@ func (a *app) do(q request) error {
 		}
 		openRoblox(q.Place)
 		return nil
+	case "startup":
+		return setStartup(q.On)
 	case "pin":
 		a.d.Pin = q.On
 		pinWindow(q.On)
@@ -626,7 +628,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "since": a.since, "newTag": a.newTag, "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -653,6 +655,15 @@ func (a *app) handler() http.Handler {
 		pin := a.d.Pin
 		a.mu.Unlock()
 		showWindow(a.url(), pin)
+	})
+	// used by the installer; a website can't send this header here
+	m.HandleFunc("POST /quit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-RoGrind") == "" {
+			http.Error(w, "no", 403)
+			return
+		}
+		a.play.halt()
+		go func() { time.Sleep(300 * time.Millisecond); quitApp() }()
 	})
 	auth := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
@@ -699,6 +710,9 @@ func (a *app) handler() http.Handler {
 }
 
 func main() {
+	if setup() {
+		return
+	}
 	ln, e := net.Listen("tcp", "127.0.0.1:"+port)
 	if len(os.Args) > 1 && os.Args[1] == "--updated" {
 		for i := 0; e != nil && i < 60; i++ { // the old version is still closing
