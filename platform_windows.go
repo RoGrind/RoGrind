@@ -1,0 +1,493 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+	"unsafe"
+)
+
+var (
+	user32   = syscall.NewLazyDLL("user32.dll")
+	kernel32 = syscall.NewLazyDLL("kernel32.dll")
+	shell32  = syscall.NewLazyDLL("shell32.dll")
+
+	pSendInput     = user32.NewProc("SendInput")
+	pMapKey        = user32.NewProc("MapVirtualKeyW")
+	pForeground    = user32.NewProc("GetForegroundWindow")
+	pSetForeground = user32.NewProc("SetForegroundWindow")
+	pWinPid        = user32.NewProc("GetWindowThreadProcessId")
+	pEnum          = user32.NewProc("EnumWindows")
+	pVisible       = user32.NewProc("IsWindowVisible")
+	pText          = user32.NewProc("GetWindowTextW")
+	pClass         = user32.NewProc("GetClassNameW")
+	pShow          = user32.NewProc("ShowWindow")
+	pSetPos        = user32.NewProc("SetWindowPos")
+	pIconic        = user32.NewProc("IsIconic")
+	pClientRect    = user32.NewProc("GetClientRect")
+	pToScreen      = user32.NewProc("ClientToScreen")
+	pToClient      = user32.NewProc("ScreenToClient")
+	pSetCursor     = user32.NewProc("SetCursorPos")
+	pGetMsg        = user32.NewProc("GetMessageW")
+	pDispatch      = user32.NewProc("DispatchMessageW")
+	pPostThread    = user32.NewProc("PostThreadMessageW")
+	pPeek          = user32.NewProc("PeekMessageW")
+	pRegHot        = user32.NewProc("RegisterHotKey")
+	pUnregHot      = user32.NewProc("UnregisterHotKey")
+	pSetHook       = user32.NewProc("SetWindowsHookExW")
+	pUnhook        = user32.NewProc("UnhookWindowsHookEx")
+	pNextHook      = user32.NewProc("CallNextHookEx")
+	pCreateWin     = user32.NewProc("CreateWindowExW")
+	pLoadIcon      = user32.NewProc("LoadIconW")
+	pMsgBox        = user32.NewProc("MessageBoxW")
+	pDpi           = user32.NewProc("SetProcessDpiAwarenessContext")
+	pThreadID      = kernel32.NewProc("GetCurrentThreadId")
+	pOpenProc      = kernel32.NewProc("OpenProcess")
+	pCloseHandle   = kernel32.NewProc("CloseHandle")
+	pImageName     = kernel32.NewProc("QueryFullProcessImageNameW")
+	pModule        = kernel32.NewProc("GetModuleHandleW")
+	pNotify        = shell32.NewProc("Shell_NotifyIconW")
+)
+
+var (
+	theApp   *app
+	uiThread atomic.Uint32
+)
+
+const (
+	cmdRecOn = 0x8001 + iota
+	cmdRecOff
+	cmdPanicOn
+	cmdPanicOff
+)
+
+func wstr(s string) *uint16 {
+	p, _ := syscall.UTF16PtrFromString(strings.ReplaceAll(s, "\x00", ""))
+	return p
+}
+
+func fatal(s string) {
+	pMsgBox.Call(0, uintptr(unsafe.Pointer(wstr(s))), uintptr(unsafe.Pointer(wstr("RoGrind"))), 0x10)
+}
+
+// ---- finding windows ----
+
+func winPid(h uintptr) uint32 {
+	var pid uint32
+	pWinPid.Call(h, uintptr(unsafe.Pointer(&pid)))
+	return pid
+}
+
+func exeName(pid uint32) string {
+	h, _, _ := pOpenProc.Call(0x1000, 0, uintptr(pid))
+	if h == 0 {
+		return ""
+	}
+	defer pCloseHandle.Call(h)
+	var buf [1024]uint16
+	n := uint32(len(buf))
+	if ok, _, _ := pImageName.Call(h, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n))); ok == 0 {
+		return ""
+	}
+	return strings.ToLower(filepath.Base(syscall.UTF16ToString(buf[:n])))
+}
+
+const robloxExe = "robloxplayerbeta.exe"
+
+// robloxWindow returns the window in front, if it's Roblox.
+func robloxWindow() uintptr {
+	h, _, _ := pForeground.Call()
+	if h == 0 || exeName(winPid(h)) != robloxExe {
+		return 0
+	}
+	return h
+}
+
+var (
+	enumMu sync.Mutex
+	enumFn func(h uintptr) bool
+	enumCb = syscall.NewCallback(func(h, _ uintptr) uintptr {
+		if enumFn(h) {
+			return 1
+		}
+		return 0
+	})
+)
+
+func eachWindow(f func(h uintptr) bool) {
+	enumMu.Lock()
+	defer enumMu.Unlock()
+	enumFn = func(h uintptr) bool {
+		if v, _, _ := pVisible.Call(h); v == 0 {
+			return true
+		}
+		return f(h)
+	}
+	pEnum.Call(enumCb, 0)
+}
+
+func robloxRunning() bool {
+	found := false
+	eachWindow(func(h uintptr) bool {
+		found = exeName(winPid(h)) == robloxExe
+		return !found
+	})
+	return found
+}
+
+func ourWindow() (win uintptr) {
+	eachWindow(func(h uintptr) bool {
+		var t, c [64]uint16
+		pText.Call(h, uintptr(unsafe.Pointer(&t[0])), 64)
+		if syscall.UTF16ToString(t[:]) != "RoGrind" {
+			return true
+		}
+		pClass.Call(h, uintptr(unsafe.Pointer(&c[0])), 64)
+		if strings.HasPrefix(syscall.UTF16ToString(c[:]), "Chrome_WidgetWin") {
+			win = h
+			return false
+		}
+		return true
+	})
+	return
+}
+
+// ---- RoGrind's window ----
+
+func openWindow(url string) {
+	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LocalAppData")} {
+		for _, rel := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
+			exe := filepath.Join(base, rel)
+			if _, e := os.Stat(exe); base == "" || e != nil {
+				continue
+			}
+			c := exec.Command(exe, "--app="+url, "--window-size=460,760", "--no-first-run", "--no-default-browser-check",
+				"--user-data-dir="+filepath.Join(os.Getenv("LocalAppData"), "RoGrind", "window"))
+			if c.Start() == nil {
+				go c.Wait()
+				return
+			}
+		}
+	}
+	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+func topmost(h uintptr, on bool) {
+	after := ^uintptr(1) // -2: not on top
+	if on {
+		after = ^uintptr(0) // -1: on top
+	}
+	pSetPos.Call(h, after, 0, 0, 0, 0, 0x13) // no size, no move, no focus
+}
+
+func pinWindow(on bool) {
+	if h := ourWindow(); h != 0 {
+		topmost(h, on)
+	}
+}
+
+func showWindow(url string, pin bool) {
+	if h := ourWindow(); h != 0 {
+		if m, _, _ := pIconic.Call(h); m != 0 {
+			pShow.Call(h, 9)
+		}
+		topmost(h, pin)
+		pSetForeground.Call(h)
+		return
+	}
+	openWindow(url)
+	go func() {
+		for i := 0; i < 50; i++ {
+			time.Sleep(200 * time.Millisecond)
+			if h := ourWindow(); h != 0 {
+				topmost(h, pin)
+				return
+			}
+		}
+	}()
+}
+
+func toggleWindow(url string, pin bool) {
+	if h := ourWindow(); h != 0 {
+		if m, _, _ := pIconic.Call(h); m == 0 {
+			pShow.Call(h, 6)
+			return
+		}
+	}
+	showWindow(url, pin)
+}
+
+func openRoblox(place int64) {
+	exec.Command("rundll32", "url.dll,FileProtocolHandler", fmt.Sprintf("roblox://experiences/start?placeId=%d", place)).Start()
+}
+
+// ---- sending input: ordinary Windows key presses and clicks ----
+
+type point struct{ X, Y int32 }
+type rect struct{ L, T, R, B int32 }
+type mouseInput struct {
+	typ, _             uint32
+	dx, dy             int32
+	data, flags, time_ uint32
+	_                  uint32
+	extra              uintptr
+}
+type keyInput struct {
+	typ, _       uint32
+	vk, scan     uint16
+	flags, time_ uint32
+	_            uint32
+	extra        uintptr
+	_            [8]byte
+}
+
+type device struct{}
+
+func (device) RobloxFocused() bool { return robloxWindow() != 0 }
+
+func (device) Key(vk uint16, down bool) {
+	sc, _, _ := pMapKey.Call(uintptr(vk), 0)
+	k := keyInput{typ: 1, scan: uint16(sc), flags: 8}
+	if vk >= 0x25 && vk <= 0x28 {
+		k.flags |= 1
+	}
+	if !down {
+		k.flags |= 2
+	}
+	pSendInput.Call(1, uintptr(unsafe.Pointer(&k)), unsafe.Sizeof(k))
+}
+
+func mouse(flags uint32, dx int32) {
+	m := mouseInput{flags: flags, dx: dx}
+	pSendInput.Call(1, uintptr(unsafe.Pointer(&m)), unsafe.Sizeof(m))
+}
+
+func (device) Button(btn int, down, at bool, x, y float64) {
+	if at {
+		h := robloxWindow()
+		if h == 0 && down {
+			return
+		}
+		if h != 0 {
+			var r rect
+			pClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
+			p := point{int32(x * float64(r.R)), int32(y * float64(r.B))}
+			pToScreen.Call(h, uintptr(unsafe.Pointer(&p)))
+			pSetCursor.Call(uintptr(p.X), uintptr(p.Y))
+			mouse(1, 1) // nudge so Roblox notices the cursor moved
+			mouse(1, -1)
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	f := uint32(2)
+	if btn == 1 {
+		f = 8
+	}
+	if !down {
+		f <<= 1
+	}
+	mouse(f, 0)
+}
+
+// ---- recording: hooks exist only while recording, and only Roblox counts ----
+
+type kbHook struct {
+	vk, scan, flags, time_ uint32
+	extra                  uintptr
+}
+type msHook struct {
+	pt                 point
+	data, flags, time_ uint32
+	extra              uintptr
+}
+
+var kbCb = syscall.NewCallback(func(code int32, wp uintptr, k *kbHook) uintptr {
+	if code >= 0 && k.flags&0x10 == 0 {
+		if n := keyName(uint16(k.vk)); n != "" && robloxWindow() != 0 {
+			down := wp == 0x100 || wp == 0x104
+			line := "up " + n
+			if down {
+				line = "down " + n
+			}
+			theApp.rec.add(n, down, line)
+		}
+	}
+	r, _, _ := pNextHook.Call(0, uintptr(code), wp, uintptr(unsafe.Pointer(k)))
+	return r
+})
+
+var msCb = syscall.NewCallback(func(code int32, wp uintptr, m *msHook) uintptr {
+	names := map[uintptr]string{0x201: "mdown", 0x202: "mup", 0x204: "rdown", 0x205: "rup"}
+	if code >= 0 && wp != 0x200 && m.flags&1 == 0 {
+		if n := names[wp]; n != "" {
+			if h := robloxWindow(); h != 0 {
+				p := m.pt
+				var r rect
+				pToClient.Call(h, uintptr(unsafe.Pointer(&p)))
+				pClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
+				if p.X >= 0 && p.Y >= 0 && p.X < r.R && p.Y < r.B {
+					theApp.rec.add(n[:1], strings.HasSuffix(n, "down"),
+						fmt.Sprintf("%s %.4f %.4f", n, float64(p.X)/float64(r.R), float64(p.Y)/float64(r.B)))
+				}
+			}
+		}
+	}
+	r, _, _ := pNextHook.Call(0, uintptr(code), wp, uintptr(unsafe.Pointer(m)))
+	return r
+})
+
+func post(cmd uintptr) { pPostThread.Call(uintptr(uiThread.Load()), cmd, 0, 0) }
+
+func recordHooks(on bool) {
+	if on {
+		post(cmdRecOn)
+	} else {
+		post(cmdRecOff)
+	}
+}
+
+func panicKey(on bool) {
+	if on {
+		post(cmdPanicOn)
+	} else {
+		post(cmdPanicOff)
+	}
+}
+
+// ---- notifications ----
+
+type notifyIcon struct {
+	size          uint32
+	hwnd          uintptr
+	id, flags, cb uint32
+	icon          uintptr
+	tip           [128]uint16
+	state, mask   uint32
+	info          [256]uint16
+	ver           uint32
+	title         [64]uint16
+	infoFlags     uint32
+	guid          [16]byte
+	balloon       uintptr
+}
+
+var (
+	trayMu sync.Mutex
+	tray   notifyIcon
+)
+
+func setText(dst []uint16, s string) {
+	clear(dst)
+	u, _ := syscall.UTF16FromString(strings.ReplaceAll(s, "\x00", ""))
+	copy(dst[:len(dst)-1], u)
+}
+
+func notify(title, text string) {
+	trayMu.Lock()
+	defer trayMu.Unlock()
+	if text == "" {
+		text = "RoGrind"
+	}
+	n := tray
+	n.flags = 0x10
+	n.infoFlags = 1
+	setText(n.title[:], title)
+	setText(n.info[:], text)
+	pNotify.Call(1, uintptr(unsafe.Pointer(&n)))
+}
+
+func quitApp() {
+	trayMu.Lock()
+	pNotify.Call(2, uintptr(unsafe.Pointer(&tray)))
+	os.Exit(0)
+}
+
+// ---- main loop ----
+
+type winMsg struct {
+	hwnd   uintptr
+	msg    uint32
+	wp, lp uintptr
+	time_  uint32
+	pt     point
+	_      uint32
+}
+
+func runPlatform(a *app) {
+	runtime.LockOSThread()
+	theApp = a
+	pDpi.Call(^uintptr(3)) // per-monitor, so click spots line up
+	id, _, _ := pThreadID.Call()
+	var m winMsg
+	pPeek.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 0) // makes the message queue
+	uiThread.Store(uint32(id))
+
+	hwnd, _, _ := pCreateWin.Call(0, uintptr(unsafe.Pointer(wstr("Static"))), uintptr(unsafe.Pointer(wstr("RoGrindTray"))), 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	icon, _, _ := pLoadIcon.Call(0, 32512)
+	trayMu.Lock()
+	tray = notifyIcon{hwnd: hwnd, id: 1, flags: 2 | 4, icon: icon}
+	tray.size = uint32(unsafe.Sizeof(tray))
+	setText(tray.tip[:], "RoGrind (F8 to open)")
+	pNotify.Call(0, uintptr(unsafe.Pointer(&tray)))
+	trayMu.Unlock()
+
+	keys := map[uintptr]string{1: "play", 2: "record", 3: "window", 4: "panic"}
+	var taken []string
+	for i, vk := range []uintptr{0x75, 0x76, 0x77} { // F6 F7 F8
+		if ok, _, _ := pRegHot.Call(0, uintptr(i+1), 0x4000, vk); ok == 0 {
+			taken = append(taken, fmt.Sprintf("F%d", i+6))
+		}
+	}
+	if len(taken) > 0 {
+		a.mu.Lock()
+		a.warn = "Another app is using " + strings.Join(taken, ", ") + ", so it won't work in RoGrind."
+		a.mu.Unlock()
+	}
+	a.mu.Lock()
+	pin := a.d.Pin
+	a.mu.Unlock()
+	showWindow(a.url(), pin)
+
+	mod, _, _ := pModule.Call(0)
+	var kh, mh uintptr
+	for {
+		r, _, _ := pGetMsg.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
+		if int32(r) <= 0 {
+			return
+		}
+		switch m.msg {
+		case 0x312:
+			if k := keys[m.wp]; k != "" {
+				go a.hotkey(k)
+			}
+		case cmdRecOn:
+			if kh == 0 {
+				kh, _, _ = pSetHook.Call(13, kbCb, mod, 0)
+				mh, _, _ = pSetHook.Call(14, msCb, mod, 0)
+			}
+		case cmdRecOff:
+			if kh != 0 {
+				pUnhook.Call(kh)
+			}
+			if mh != 0 {
+				pUnhook.Call(mh)
+			}
+			kh, mh = 0, 0
+		case cmdPanicOn:
+			if ok, _, _ := pRegHot.Call(0, 4, 0x4000, 0x23); ok == 0 { // End
+				a.play.halt()
+				go notify("Macro stopped", "Another app is using the End key, so the panic key wouldn't work.")
+			}
+		case cmdPanicOff:
+			pUnregHot.Call(0, 4)
+		}
+		pDispatch.Call(uintptr(unsafe.Pointer(&m)))
+	}
+}

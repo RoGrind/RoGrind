@@ -1,0 +1,154 @@
+{
+ "updated": "2026-12-07",
+ "games": [
+  {
+   "place": 2753915549,
+   "name": "Blox Fruits",
+   "macros": "unknown",
+   "codes": [
+    {
+     "code": "LIGHTNINGABUSE",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "EASTEREXP",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "SUB2GAMERROBOT_EXP1",
+     "reward": "2x XP, 30 min"
+    },
+    {
+     "code": "KITT_RESET",
+     "reward": "Stat refund"
+    },
+    {
+     "code": "SUB2GAMERROBOT_RESET1",
+     "reward": "Stat refund"
+    },
+    {
+     "code": "Sub2UncleKizaru",
+     "reward": "Stat refund"
+    },
+    {
+     "code": "Axiore",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "Bluxxy",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "Enyu_is_Pro",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "JCWK",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "kittgaming",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "Magicbus",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "Starcodeheo",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "Sub2Fer999",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "SUB2CAPTAINMAUI",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "TheGreatAce",
+     "reward": "2x XP, 20 min"
+    },
+    {
+     "code": "BIGNEWS",
+     "reward": "Title"
+    },
+    {
+     "code": "fudd10",
+     "reward": "1 Beli"
+    },
+    {
+     "code": "fudd10_v2",
+     "reward": "2 Beli"
+    }
+   ]
+  },
+  {
+   "place": 1537690962,
+   "name": "Bee Swarm Simulator",
+   "macros": "unknown",
+   "codes": [
+    {
+     "code": "FOURtunate",
+     "reward": "Marshmallow Bee and more (join the group)"
+    },
+    {
+     "code": "15MMembers",
+     "reward": "Red Balloon, boosts and more (join the group)"
+    },
+    {
+     "code": "38217",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "BeesBuzz123",
+     "reward": "Cloud Vial, Bitterberries, Gumdrops"
+    },
+    {
+     "code": "ClubBean",
+     "reward": "Magic Bean, field boosts (join the group)"
+    },
+    {
+     "code": "BopMaster",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Connoisseur",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Crawlers",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Roof",
+     "reward": "5 Tickets"
+    },
+    {
+     "code": "Wax",
+     "reward": "5 Tickets, 5,000 Honey"
+    },
+    {
+     "code": "Nectar",
+     "reward": "5,000 Honey"
+    }
+   ]
+  },
+  {
+   "place": 16732694052,
+   "name": "Fisch",
+   "macros": "unknown",
+   "codes": [
+    {
+     "code": "SCARLET",
+     "reward": "Scarlet skin"
+    },
+    {
+     "code": "CARBON",
+     "reward": "Carbon bobber"
+    }
+   ]
+  }
+ ]
+}

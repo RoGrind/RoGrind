@@ -1,0 +1,55 @@
+# RoGrind
+
+**Grind smarter.** Codes, timers, goals and macros for Roblox on Windows 10 and 11.
+
+## Download
+
+Get **RoGrind.exe** from [Releases](../../releases/latest) and run it. Windows may say "Windows protected your PC" because the app isn't signed yet. You can read all the code here, and check the file against `SHA256SUMS.txt`.
+
+## What it does
+
+- **Knows your game.** Join a game and RoGrind shows its codes, timers and goals.
+- **Codes.** Copy them in one click, and mark the ones that are used or dead.
+- **Timers.** Get a Windows notification when a reward or restock is ready.
+- **Goals.** Enter your progress and see about how long is left.
+- **Macros.** Record keys and clicks, or write them yourself.
+
+| Key | Does |
+| --- | --- |
+| F6 | Start or stop your macro |
+| F7 | Start or stop recording |
+| F8 | Show or hide RoGrind |
+| End | Emergency stop while a macro runs |
+
+## Writing a macro
+
+One step per line. Times are in milliseconds (1000 = 1 second).
+
+```
+click            click where the mouse is
+click 0.5 0.5    click the middle of the Roblox window
+rclick           right click
+key E            tap a key
+hold W 2000      hold a key
+wait 500         do nothing
+```
+
+Macros can only click, press keys and wait. They stop when you leave Roblox. Mouse movement and camera turns aren't recorded.
+
+## Can macros get me banned?
+
+Yes, they can. Some games ban macros and Roblox could act on accounts too. Check each game's rules first. RoGrind doesn't hide macros from anti-cheat.
+
+## Privacy
+
+- Never asks for your Roblox password or cookie.
+- Never changes or injects into Roblox.
+- Finds your game from the log files Roblox saves on your PC, then asks Roblox for the game's name.
+- Checks this GitHub page for new codes. Everything else stays in `%LOCALAPPDATA%\RoGrind`.
+- Only listens to keys while you're recording, and only keeps the ones pressed in Roblox. Don't type anything private while recording.
+
+## Adding codes
+
+Edit `data/games.json`. Everyone's app picks it up next time it starts. Set `macros` to `allowed`, `not_allowed` or `unknown`.
+
+RoGrind isn't made by or connected to Roblox Corporation.

@@ -1,0 +1,23 @@
+//go:build !windows
+
+package main
+
+import "fmt"
+
+// Stand-in so the app can be tested on other systems. RoGrind is Windows only.
+type device struct{}
+
+func (device) Key(uint16, bool)                         {}
+func (device) Button(int, bool, bool, float64, float64) {}
+func (device) RobloxFocused() bool                      { return true }
+func robloxRunning() bool                               { return true }
+func notify(t, s string)                                { fmt.Println("notify:", t, s) }
+func recordHooks(bool)                                  {}
+func panicKey(bool)                                     {}
+func toggleWindow(string, bool)                         {}
+func showWindow(string, bool)                           {}
+func pinWindow(bool)                                    {}
+func openRoblox(int64)                                  {}
+func quitApp()                                          {}
+func fatal(s string)                                    { fmt.Println(s) }
+func runPlatform(a *app)                                { fmt.Println(a.url()); select {} }
