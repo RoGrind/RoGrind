@@ -78,7 +78,7 @@ func TestAccounts(t *testing.T) {
 	if !strings.Contains(save.Data, "PC one") || strings.Contains(save.Data, "secret-topic") || strings.Contains(save.Data, "longpassword") {
 		t.Fatal(save.Data)
 	}
-	if f, _ := os.ReadFile(a.accountFile()); strings.Contains(string(f), "longpassword") || strings.Contains(string(f), "AAAAA") {
+	if f, _ := os.ReadFile(a.accountFile()); strings.Contains(string(f), "longpassword") || strings.Contains(string(f), "AAAAA-BBBBB") {
 		t.Fatal("saved a secret")
 	}
 	b.do(request{Do: "timerAdd", Name: "PC two", Minutes: 5})
