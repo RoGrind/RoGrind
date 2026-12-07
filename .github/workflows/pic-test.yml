@@ -1,0 +1,12 @@
+name: pic test
+on:
+  push:
+    branches: [pic-test]
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          K=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJrcW9zcHBkY3l5Y3Z3Z3BvbXZkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MzA5NzEsImV4cCI6MjExMjIwNjk3MX0.k50-0GBhmG0ftbsn1G6ogiOS0vTucIIFnA-dGvu6bCE
+          for i in 1 2; do echo "RES $(curl -s -m 60 -w ' HTTP%{http_code} %{time_total}s' -X POST https://bkqosppdcyycvwgpomvd.supabase.co/functions/v1/pictest -H "Authorization: Bearer $K" -H "apikey: $K")"; done
