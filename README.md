@@ -16,7 +16,9 @@ Updates install from inside the app: click **Update now** when one shows up.
 - **Codes.** Copy them in one click, and mark the ones that are used or dead.
 - **Timers.** Get a Windows notification when a reward or restock is ready.
 - **Goals.** Enter your progress and see about how long is left.
-- **Presets.** One click sets up 13 popular games, plus general ones for simulators, tycoons and more.
+- **Presets.** One click sets up 30 popular games, each with ready-made macros. You can also search all of Roblox.
+- **Live numbers.** Players online, visits and ratings for every game.
+- **Favorites.** Keep games on your home page and get told when they update.
 - **Stats.** Playtime, streaks, top games and macro counts.
 - **Phone alerts.** Get told when a timer or goal is ready, through the free ntfy app.
 - **Macros.** Record keys and clicks, or write them yourself.
@@ -52,10 +54,14 @@ Yes, they can. Some games ban macros and Roblox could act on accounts too. Check
 - Never asks for your Roblox password or cookie.
 - Never changes or injects into Roblox.
 - Finds your game from the log files Roblox saves on your PC, then asks Roblox for the game's name.
-- Checks this GitHub page for updates and new codes, and loads game pictures from Roblox.
+- Checks this GitHub page for updates and new codes, and gets game pictures and player counts from Roblox.
 - If you connect your phone, alert text goes through ntfy.sh. Anyone who knows your private alert name can read it.
 - Everything else stays in `%LOCALAPPDATA%\RoGrind`.
 - Only listens to keys while you're recording, and only keeps the ones pressed in Roblox. Don't type anything private while recording.
+
+## Requests
+
+Use the Requests page in the app, or [open one here](https://github.com/RoGrind/RoGrind/issues).
 
 ## Adding codes
 

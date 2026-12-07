@@ -169,7 +169,7 @@ func openWindow(url string) {
 			if _, e := os.Stat(exe); base == "" || e != nil {
 				continue
 			}
-			c := exec.Command(exe, "--app="+url, "--window-size=1000,740", "--no-first-run", "--no-default-browser-check",
+			c := exec.Command(exe, "--app="+url, "--window-size=1120,780", "--no-first-run", "--no-default-browser-check",
 				"--user-data-dir="+filepath.Join(os.Getenv("LocalAppData"), "RoGrind", "window"))
 			if c.Start() == nil {
 				go c.Wait()
@@ -239,6 +239,8 @@ func toggleWindow(url string, pin bool) {
 	}
 	showWindow(url, pin)
 }
+
+func openLink(u string) { exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start() }
 
 func openRoblox(place int64) {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", fmt.Sprintf("roblox://experiences/start?placeId=%d", place)).Start()

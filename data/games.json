@@ -32,11 +32,25 @@
     "macros": [
      {
       "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
       "loops": 0,
-      "steps": "click\nwait 100"
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Walk in a square",
+      "note": "Loops around a small area.",
+      "loops": 0,
+      "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
      }
     ]
-   }
+   },
+   "universe": 3317771874
   },
   {
    "place": 1537690962,
@@ -122,11 +136,25 @@
     "macros": [
      {
       "name": "Square field run",
+      "note": "Start in the middle of a small field with your tool out.",
       "loops": 0,
-      "steps": "# Stand in the middle of a small field with your tool out\nmdown\nhold W 900\nhold D 900\nhold S 900\nhold A 900\nmup"
+      "steps": "mdown\nhold W 900\nhold D 900\nhold S 900\nhold A 900\nmup"
+     },
+     {
+      "name": "Zigzag field run",
+      "note": "Covers more of a wide field. Start at the bottom left.",
+      "loops": 0,
+      "steps": "mdown\nhold W 700\nhold D 400\nhold S 700\nhold D 400\nhold W 700\nhold A 400\nhold S 700\nhold A 400\nmup"
+     },
+     {
+      "name": "Hold click",
+      "note": "Keeps the mouse button down.",
+      "loops": 0,
+      "steps": "mdown\nwait 3000\nmup\nwait 30"
      }
     ]
-   }
+   },
+   "universe": 601130232
   },
   {
    "place": 72858262610964,
@@ -135,7 +163,7 @@
    "macros": "unknown",
    "codes": [],
    "preset": {
-    "note": "Two tapping speeds and rebirth goals.",
+    "note": "Two tapping speeds and rebirth goals, plus macros.",
     "timers": [
      {
       "name": "Daily check-in",
@@ -155,16 +183,25 @@
     "macros": [
      {
       "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
       "loops": 0,
-      "steps": "click\nwait 100"
+      "steps": "click\nwait 70"
      },
      {
       "name": "Fast clicker",
+      "note": "Clicks as fast as most games count.",
       "loops": 0,
-      "steps": "click\nwait 30"
+      "steps": "click\nwait 15"
+     },
+     {
+      "name": "Stay active",
+      "note": "Jumps every 4 minutes. Skip it in games that ban being AFK.",
+      "loops": 0,
+      "steps": "key SPACE\nwait 240000"
      }
     ]
-   }
+   },
+   "universe": 10629695169
   },
   {
    "place": 2202352383,
@@ -193,11 +230,25 @@
     "macros": [
      {
       "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
       "loops": 0,
-      "steps": "click\nwait 100"
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Jump loop",
+      "note": "Jumps about once a second. Good for jump training.",
+      "loops": 0,
+      "steps": "key SPACE\nwait 860"
+     },
+     {
+      "name": "Keep running",
+      "note": "Holds W so you keep moving.",
+      "loops": 0,
+      "steps": "hold W 10000"
      }
     ]
-   }
+   },
+   "universe": 767752328
   },
   {
    "place": 3623096087,
@@ -226,11 +277,25 @@
     "macros": [
      {
       "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
       "loops": 0,
-      "steps": "click\nwait 100"
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Fast clicker",
+      "note": "Clicks as fast as most games count.",
+      "loops": 0,
+      "steps": "click\nwait 15"
+     },
+     {
+      "name": "Cycle tools 1 to 3",
+      "note": "Uses each tool for a few seconds.",
+      "loops": 0,
+      "steps": "key 1\nwait 400\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\n\nkey 2\nwait 400\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\n\nkey 3\nwait 400\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150"
      }
     ]
-   }
+   },
+   "universe": 1268927906
   },
   {
    "place": 2753915549,
@@ -325,6 +390,10 @@
      {
       "name": "Random fruit",
       "mins": 120
+     },
+     {
+      "name": "Next fruit spawn",
+      "mins": 60
      }
     ],
     "goals": [
@@ -339,12 +408,26 @@
     ],
     "macros": [
      {
-      "name": "Steady clicker",
+      "name": "Attack and skills",
+      "note": "Basic attacks with skills mixed in.",
       "loops": 0,
-      "steps": "click\nwait 300"
+      "steps": "click\nwait 250\nclick\nwait 250\nclick\nwait 250\nclick\nwait 250\nkey Z\nwait 700\nclick\nwait 250\nclick\nwait 250\nkey X\nwait 700"
+     },
+     {
+      "name": "Skill combo Z X C V",
+      "note": "Uses four skills in a row, then waits.",
+      "loops": 0,
+      "steps": "key Z\nwait 900\nkey X\nwait 900\nkey C\nwait 900\nkey V\nwait 3000"
+     },
+     {
+      "name": "Slow clicker",
+      "note": "One click every second. Good for menus and upgrades.",
+      "loops": 0,
+      "steps": "click\nwait 970"
      }
     ]
-   }
+   },
+   "universe": 994732206
   },
   {
    "place": 16732694052,
@@ -382,11 +465,19 @@
     "macros": [
      {
       "name": "Cast only",
+      "note": "Casts your rod. You still reel it in yourself.",
       "loops": 0,
-      "steps": "# Casts once. You still reel it in yourself\nmdown\nwait 900\nmup\nwait 12000"
+      "steps": "mdown\nwait 900\nmup\nwait 12000"
+     },
+     {
+      "name": "Cast and shake",
+      "note": "Casts, then clicks for the shake part. Put your mouse where the button shows up.",
+      "loops": 0,
+      "steps": "mdown\nwait 900\nmup\nwait 1500\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nclick\nwait 220\nwait 8000"
      }
     ]
-   }
+   },
+   "universe": 5750914919
   },
   {
    "place": 121864768012064,
@@ -415,11 +506,19 @@
     "macros": [
      {
       "name": "Hold click",
+      "note": "Keeps the mouse button down.",
       "loops": 0,
-      "steps": "mdown\nwait 2000\nmup\nwait 50"
+      "steps": "mdown\nwait 3000\nmup\nwait 30"
+     },
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
      }
     ]
-   }
+   },
+   "universe": 6701277882
   },
   {
    "place": 15532962292,
@@ -428,7 +527,7 @@
    "macros": "unknown",
    "codes": [],
    "preset": {
-    "note": "Roll goals and check-in timers.",
+    "note": "Roll goals and check-in timers, plus macros.",
     "timers": [
      {
       "name": "Daily check-in",
@@ -449,8 +548,28 @@
       "target": 100000.0
      }
     ],
-    "macros": []
-   }
+    "macros": [
+     {
+      "name": "Walk in a square",
+      "note": "Loops around a small area.",
+      "loops": 0,
+      "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     },
+     {
+      "name": "Stay active",
+      "note": "Jumps every 4 minutes. Skip it in games that ban being AFK.",
+      "loops": 0,
+      "steps": "key SPACE\nwait 240000"
+     }
+    ]
+   },
+   "universe": 5361032378
   },
   {
    "place": 107778070777162,
@@ -459,7 +578,7 @@
    "macros": "unknown",
    "codes": [],
    "preset": {
-    "note": "Cash and rebirth goals.",
+    "note": "Cash and rebirth goals, plus macros.",
     "timers": [
      {
       "name": "Daily check-in",
@@ -476,8 +595,28 @@
       "target": 10
      }
     ],
-    "macros": []
-   }
+    "macros": [
+     {
+      "name": "Hold E",
+      "note": "Holds E for things with a fill-up circle.",
+      "loops": 0,
+      "steps": "hold E 2500\nwait 200"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     },
+     {
+      "name": "Keep running",
+      "note": "Holds W so you keep moving.",
+      "loops": 0,
+      "steps": "hold W 10000"
+     }
+    ]
+   },
+   "universe": 10563114921
   },
   {
    "place": 109983668079237,
@@ -486,7 +625,7 @@
    "macros": "unknown",
    "codes": [],
    "preset": {
-    "note": "Cash and rebirth goals.",
+    "note": "Cash and rebirth goals, plus macros.",
     "timers": [
      {
       "name": "Daily check-in",
@@ -503,8 +642,28 @@
       "target": 5
      }
     ],
-    "macros": []
-   }
+    "macros": [
+     {
+      "name": "Hold E",
+      "note": "Holds E for things with a fill-up circle.",
+      "loops": 0,
+      "steps": "hold E 2500\nwait 200"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     },
+     {
+      "name": "Keep running",
+      "note": "Holds W so you keep moving.",
+      "loops": 0,
+      "steps": "hold W 10000"
+     }
+    ]
+   },
+   "universe": 7709344486
   },
   {
    "place": 920587237,
@@ -513,7 +672,7 @@
    "macros": "unknown",
    "codes": [],
    "preset": {
-    "note": "Login and pet timers.",
+    "note": "Login and pet timers, plus macros.",
     "timers": [
      {
       "name": "Daily login",
@@ -534,8 +693,22 @@
       "target": 4
      }
     ],
-    "macros": []
-   }
+    "macros": [
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     },
+     {
+      "name": "Back and forth",
+      "note": "Walks forward, then back.",
+      "loops": 0,
+      "steps": "hold W 1500\nhold S 1500"
+     }
+    ]
+   },
+   "universe": 383310974
   },
   {
    "place": 13775256536,
@@ -544,7 +717,7 @@
    "macros": "unknown",
    "codes": [],
    "preset": {
-    "note": "Coin and win goals.",
+    "note": "Coin and win goals, plus macros.",
     "timers": [
      {
       "name": "Daily check-in",
@@ -561,8 +734,679 @@
       "target": 100
      }
     ],
-    "macros": []
-   }
+    "macros": [
+     {
+      "name": "Slow clicker",
+      "note": "One click every second. Good for menus and upgrades.",
+      "loops": 0,
+      "steps": "click\nwait 970"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 4778845442
+  },
+  {
+   "place": 79546208627805,
+   "name": "99 Nights in the Forest",
+   "kind": "Survival",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Survive-99 goal, chopping and grabbing macros.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "Survive 99 nights",
+      "target": 99
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Hold E",
+      "note": "Holds E for things with a fill-up circle.",
+      "loops": 0,
+      "steps": "hold E 2500\nwait 200"
+     },
+     {
+      "name": "Click and tap E",
+      "note": "Attacks and picks up at the same time.",
+      "loops": 0,
+      "steps": "click\nwait 120\nclick\nwait 120\nclick\nwait 120\nkey E\nwait 80"
+     }
+    ]
+   },
+   "universe": 7326934954
+  },
+  {
+   "place": 8304191830,
+   "name": "Anime Adventures",
+   "kind": "Tower defense",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Gem and win goals with slow menu clicks.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K gems",
+      "target": 10000.0
+     },
+     {
+      "name": "100 wins",
+      "target": 100
+     }
+    ],
+    "macros": [
+     {
+      "name": "Slow clicker",
+      "note": "One click every second. Good for menus and upgrades.",
+      "loops": 0,
+      "steps": "click\nwait 970"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 3183403065
+  },
+  {
+   "place": 107573139811370,
+   "name": "Anime Crusaders X",
+   "kind": "Tower defense",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Gem and win goals with slow menu clicks.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K gems",
+      "target": 10000.0
+     },
+     {
+      "name": "100 wins",
+      "target": 100
+     }
+    ],
+    "macros": [
+     {
+      "name": "Slow clicker",
+      "note": "One click every second. Good for menus and upgrades.",
+      "loops": 0,
+      "steps": "click\nwait 970"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 7660436108
+  },
+  {
+   "place": 3260590327,
+   "name": "Tower Defense Simulator",
+   "kind": "Tower defense",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Coin and win goals, plus macros.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K coins",
+      "target": 10000.0
+     },
+     {
+      "name": "100 wins",
+      "target": 100
+     }
+    ],
+    "macros": [
+     {
+      "name": "Slow clicker",
+      "note": "One click every second. Good for menus and upgrades.",
+      "loops": 0,
+      "steps": "click\nwait 970"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 1176784616
+  },
+  {
+   "place": 127888232241302,
+   "name": "Anime Pixel Legends",
+   "kind": "Grinding",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Level goal and attack macros.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "Level 100",
+      "target": 100
+     }
+    ],
+    "macros": [
+     {
+      "name": "Attack and skills",
+      "note": "Basic attacks with skills mixed in.",
+      "loops": 0,
+      "steps": "click\nwait 250\nclick\nwait 250\nclick\nwait 250\nclick\nwait 250\nkey Z\nwait 700\nclick\nwait 250\nclick\nwait 250\nkey X\nwait 700"
+     },
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     }
+    ]
+   },
+   "universe": 10774764208
+  },
+  {
+   "place": 76558904092080,
+   "name": "The Forge",
+   "kind": "Grinding",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Mining macros and cash goal.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M cash",
+      "target": 1000000.0
+     },
+     {
+      "name": "Level 50",
+      "target": 50
+     }
+    ],
+    "macros": [
+     {
+      "name": "Swing pickaxe",
+      "note": "Steady swings. Face the ore first.",
+      "loops": 0,
+      "steps": "click\nwait 350"
+     },
+     {
+      "name": "Hold click",
+      "note": "Keeps the mouse button down.",
+      "loops": 0,
+      "steps": "mdown\nwait 3000\nmup\nwait 30"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 7671049560
+  },
+  {
+   "place": 112696236849315,
+   "name": "Cosmic Incremental",
+   "kind": "Incremental",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Clicker and a check-back timer.",
+    "timers": [
+     {
+      "name": "Check upgrades",
+      "mins": 15
+     }
+    ],
+    "goals": [
+     {
+      "name": "Next prestige",
+      "target": 1
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Walk in a square",
+      "note": "Loops around a small area.",
+      "loops": 0,
+      "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
+     }
+    ]
+   },
+   "universe": 10770854672
+  },
+  {
+   "place": 119101118479978,
+   "name": "Depth Incremental",
+   "kind": "Incremental",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Clicker and a check-back timer.",
+    "timers": [
+     {
+      "name": "Check upgrades",
+      "mins": 15
+     }
+    ],
+    "goals": [
+     {
+      "name": "Next prestige",
+      "target": 1
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Walk in a square",
+      "note": "Loops around a small area.",
+      "loops": 0,
+      "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
+     }
+    ]
+   },
+   "universe": 10769835283
+  },
+  {
+   "place": 132307073778878,
+   "name": "Eternal Mining Incremental",
+   "kind": "Incremental",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Mining macros and a check-back timer.",
+    "timers": [
+     {
+      "name": "Check upgrades",
+      "mins": 15
+     }
+    ],
+    "goals": [
+     {
+      "name": "Next prestige",
+      "target": 1
+     }
+    ],
+    "macros": [
+     {
+      "name": "Swing pickaxe",
+      "note": "Steady swings. Face the ore first.",
+      "loops": 0,
+      "steps": "click\nwait 350"
+     },
+     {
+      "name": "Hold click",
+      "note": "Keeps the mouse button down.",
+      "loops": 0,
+      "steps": "mdown\nwait 3000\nmup\nwait 30"
+     }
+    ]
+   },
+   "universe": 10776342404
+  },
+  {
+   "place": 127274709199600,
+   "name": "Timber Incremental",
+   "kind": "Incremental",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Chopping macros and a check-back timer.",
+    "timers": [
+     {
+      "name": "Check upgrades",
+      "mins": 15
+     }
+    ],
+    "goals": [
+     {
+      "name": "Next prestige",
+      "target": 1
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Hold click",
+      "note": "Keeps the mouse button down.",
+      "loops": 0,
+      "steps": "mdown\nwait 3000\nmup\nwait 30"
+     }
+    ]
+   },
+   "universe": 10595036919
+  },
+  {
+   "place": 76911729991355,
+   "name": "Noob Incremental",
+   "kind": "Incremental",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Clicker and a check-back timer.",
+    "timers": [
+     {
+      "name": "Check upgrades",
+      "mins": 15
+     }
+    ],
+    "goals": [
+     {
+      "name": "Next prestige",
+      "target": 1
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Walk in a square",
+      "note": "Loops around a small area.",
+      "loops": 0,
+      "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
+     }
+    ]
+   },
+   "universe": 9965411707
+  },
+  {
+   "place": 118004288206075,
+   "name": "My Cookie Factory",
+   "kind": "Tycoon",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Collect timer and cash goal, plus macros.",
+    "timers": [
+     {
+      "name": "Collect cash",
+      "mins": 10
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M cash",
+      "target": 1000000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 10435409529
+  },
+  {
+   "place": 113450637321433,
+   "name": "Build a Bakery",
+   "kind": "Tycoon",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Collect timer and cash goal, plus macros.",
+    "timers": [
+     {
+      "name": "Collect cash",
+      "mins": 10
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M cash",
+      "target": 1000000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     },
+     {
+      "name": "Hold E",
+      "note": "Holds E for things with a fill-up circle.",
+      "loops": 0,
+      "steps": "hold E 2500\nwait 200"
+     }
+    ]
+   },
+   "universe": 9469309118
+  },
+  {
+   "place": 70906625936847,
+   "name": "Gym Star Simulator",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Lifting clickers and a strength goal.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M strength",
+      "target": 1000000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Fast clicker",
+      "note": "Clicks as fast as most games count.",
+      "loops": 0,
+      "steps": "click\nwait 15"
+     }
+    ]
+   },
+   "universe": 6443367640
+  },
+  {
+   "place": 120219252362013,
+   "name": "Throw Food For Animals",
+   "kind": "Simulator",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Throwing macros and a cash goal.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "1M cash",
+      "target": 1000000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Hold click",
+      "note": "Keeps the mouse button down.",
+      "loops": 0,
+      "steps": "mdown\nwait 3000\nmup\nwait 30"
+     }
+    ]
+   },
+   "universe": 10766972131
+  },
+  {
+   "place": 3475397644,
+   "name": "Dragon Adventures",
+   "kind": "Collecting",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Gathering macros and a coin goal.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "100K coins",
+      "target": 100000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     },
+     {
+      "name": "Click and tap E",
+      "note": "Attacks and picks up at the same time.",
+      "loops": 0,
+      "steps": "click\nwait 120\nclick\nwait 120\nclick\nwait 120\nkey E\nwait 80"
+     }
+    ]
+   },
+   "universe": 1235188606
+  },
+  {
+   "place": 5233782396,
+   "name": "Creatures of Sonaria",
+   "kind": "Survival",
+   "macros": "unknown",
+   "codes": [],
+   "preset": {
+    "note": "Daily timer and a mushroom goal, plus macros.",
+    "timers": [
+     {
+      "name": "Daily check-in",
+      "mins": 1440
+     }
+    ],
+    "goals": [
+     {
+      "name": "10K mushrooms",
+      "target": 10000.0
+     }
+    ],
+    "macros": [
+     {
+      "name": "Auto-clicker",
+      "note": "Clicks 10 times a second wherever your mouse is.",
+      "loops": 0,
+      "steps": "click\nwait 70"
+     },
+     {
+      "name": "Tap E",
+      "note": "Taps E twice a second to collect or use things.",
+      "loops": 0,
+      "steps": "key E\nwait 460"
+     }
+    ]
+   },
+   "universe": 1831550657
   }
  ],
  "kinds": {
@@ -587,13 +1431,21 @@
    "macros": [
     {
      "name": "Auto-clicker",
+     "note": "Clicks 10 times a second wherever your mouse is.",
      "loops": 0,
-     "steps": "click\nwait 100"
+     "steps": "click\nwait 70"
+    },
+    {
+     "name": "Fast clicker",
+     "note": "Clicks as fast as most games count.",
+     "loops": 0,
+     "steps": "click\nwait 15"
     },
     {
      "name": "Hold click",
+     "note": "Keeps the mouse button down.",
      "loops": 0,
-     "steps": "mdown\nwait 2000\nmup\nwait 50"
+     "steps": "mdown\nwait 3000\nmup\nwait 30"
     }
    ]
   },
@@ -613,9 +1465,16 @@
    ],
    "macros": [
     {
-     "name": "Steady clicker",
+     "name": "Slow clicker",
+     "note": "One click every second. Good for menus and upgrades.",
      "loops": 0,
-     "steps": "click\nwait 300"
+     "steps": "click\nwait 970"
+    },
+    {
+     "name": "Walk in a square",
+     "note": "Loops around a small area.",
+     "loops": 0,
+     "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
     }
    ]
   },
@@ -644,8 +1503,15 @@
    "macros": [
     {
      "name": "Tap E",
+     "note": "Taps E twice a second to collect or use things.",
      "loops": 0,
-     "steps": "key E\nwait 500"
+     "steps": "key E\nwait 460"
+    },
+    {
+     "name": "Hold E",
+     "note": "Holds E for things with a fill-up circle.",
+     "loops": 0,
+     "steps": "hold E 2500\nwait 200"
     }
    ]
   },
@@ -666,8 +1532,15 @@
    "macros": [
     {
      "name": "Tap E",
+     "note": "Taps E twice a second to collect or use things.",
      "loops": 0,
-     "steps": "key E\nwait 500"
+     "steps": "key E\nwait 460"
+    },
+    {
+     "name": "Walk in a square",
+     "note": "Loops around a small area.",
+     "loops": 0,
+     "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
     }
    ]
   },
@@ -688,10 +1561,144 @@
    "macros": [
     {
      "name": "Hold click",
+     "note": "Keeps the mouse button down.",
      "loops": 0,
-     "steps": "mdown\nwait 2000\nmup\nwait 50"
+     "steps": "mdown\nwait 3000\nmup\nwait 30"
+    },
+    {
+     "name": "Cast only",
+     "note": "Casts your rod. You still reel it in yourself.",
+     "loops": 0,
+     "steps": "mdown\nwait 900\nmup\nwait 12000"
+    }
+   ]
+  },
+  "Grinding": {
+   "note": "Attack macros and a level goal.",
+   "timers": [
+    {
+     "name": "Daily check-in",
+     "mins": 1440
+    }
+   ],
+   "goals": [
+    {
+     "name": "Level 100",
+     "target": 100
+    }
+   ],
+   "macros": [
+    {
+     "name": "Attack and skills",
+     "note": "Basic attacks with skills mixed in.",
+     "loops": 0,
+     "steps": "click\nwait 250\nclick\nwait 250\nclick\nwait 250\nclick\nwait 250\nkey Z\nwait 700\nclick\nwait 250\nclick\nwait 250\nkey X\nwait 700"
+    },
+    {
+     "name": "Click and tap E",
+     "note": "Attacks and picks up at the same time.",
+     "loops": 0,
+     "steps": "click\nwait 120\nclick\nwait 120\nclick\nwait 120\nkey E\nwait 80"
     }
    ]
   }
- }
+ },
+ "library": [
+  {
+   "name": "Auto-clicker",
+   "note": "Clicks 10 times a second wherever your mouse is.",
+   "loops": 0,
+   "steps": "click\nwait 70"
+  },
+  {
+   "name": "Fast clicker",
+   "note": "Clicks as fast as most games count.",
+   "loops": 0,
+   "steps": "click\nwait 15"
+  },
+  {
+   "name": "Slow clicker",
+   "note": "One click every second. Good for menus and upgrades.",
+   "loops": 0,
+   "steps": "click\nwait 970"
+  },
+  {
+   "name": "Hold click",
+   "note": "Keeps the mouse button down.",
+   "loops": 0,
+   "steps": "mdown\nwait 3000\nmup\nwait 30"
+  },
+  {
+   "name": "Tap E",
+   "note": "Taps E twice a second to collect or use things.",
+   "loops": 0,
+   "steps": "key E\nwait 460"
+  },
+  {
+   "name": "Hold E",
+   "note": "Holds E for things with a fill-up circle.",
+   "loops": 0,
+   "steps": "hold E 2500\nwait 200"
+  },
+  {
+   "name": "Click and tap E",
+   "note": "Attacks and picks up at the same time.",
+   "loops": 0,
+   "steps": "click\nwait 120\nclick\nwait 120\nclick\nwait 120\nkey E\nwait 80"
+  },
+  {
+   "name": "Walk in a square",
+   "note": "Loops around a small area.",
+   "loops": 0,
+   "steps": "hold W 1000\nhold D 1000\nhold S 1000\nhold A 1000"
+  },
+  {
+   "name": "Square and click",
+   "note": "Walks a small loop while holding click.",
+   "loops": 0,
+   "steps": "mdown\nhold W 1000\nhold D 1000\nhold S 1000\nhold A 1000\nmup"
+  },
+  {
+   "name": "Back and forth",
+   "note": "Walks forward, then back.",
+   "loops": 0,
+   "steps": "hold W 1500\nhold S 1500"
+  },
+  {
+   "name": "Jump loop",
+   "note": "Jumps about once a second. Good for jump training.",
+   "loops": 0,
+   "steps": "key SPACE\nwait 860"
+  },
+  {
+   "name": "Keep running",
+   "note": "Holds W so you keep moving.",
+   "loops": 0,
+   "steps": "hold W 10000"
+  },
+  {
+   "name": "Skill combo Z X C V",
+   "note": "Uses four skills in a row, then waits.",
+   "loops": 0,
+   "steps": "key Z\nwait 900\nkey X\nwait 900\nkey C\nwait 900\nkey V\nwait 3000"
+  },
+  {
+   "name": "Attack and skills",
+   "note": "Basic attacks with skills mixed in.",
+   "loops": 0,
+   "steps": "click\nwait 250\nclick\nwait 250\nclick\nwait 250\nclick\nwait 250\nkey Z\nwait 700\nclick\nwait 250\nclick\nwait 250\nkey X\nwait 700"
+  },
+  {
+   "name": "Cycle tools 1 to 3",
+   "note": "Uses each tool for a few seconds.",
+   "loops": 0,
+   "steps": "key 1\nwait 400\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\n\nkey 2\nwait 400\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\n\nkey 3\nwait 400\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150\nclick\nwait 150"
+  },
+  {
+   "name": "Stay active",
+   "note": "Jumps every 4 minutes. Skip it in games that ban being AFK.",
+   "loops": 0,
+   "steps": "key SPACE\nwait 240000"
+  }
+ ]
 }

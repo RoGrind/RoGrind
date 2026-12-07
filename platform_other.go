@@ -22,6 +22,7 @@ func quitApp()                                          {}
 func fatal(s string)                                    { fmt.Println(s) }
 func runPlatform(a *app)                                { fmt.Println(a.url()); select {} }
 
+func openLink(u string)     { fmt.Println("open:", u) }
 func setup() bool           { return false }
 func isInstalled() bool     { return false }
 func startupOn() bool       { return false }

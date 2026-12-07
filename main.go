@@ -32,6 +32,7 @@ type Timer struct {
 	Secs     int64  `json:"secs"`
 	EndsAt   int64  `json:"endsAt"`
 	Notified bool   `json:"notified"`
+	Repeat   bool   `json:"repeat"`
 }
 type Goal struct {
 	ID      string  `json:"id"`
@@ -58,6 +59,13 @@ func (g *Goal) guess() float64 {
 	return g.Now + (g.Now-g.Start)/float64(g.PlayedAt)*float64(g.Played-g.PlayedAt)
 }
 
+type ReadyMacro struct {
+	Name  string `json:"name"`
+	Note  string `json:"note"`
+	Loops int    `json:"loops"`
+	Steps string `json:"steps"`
+}
+
 type Preset struct {
 	Note   string `json:"note"`
 	Timers []struct {
@@ -68,11 +76,7 @@ type Preset struct {
 		Name   string  `json:"name"`
 		Target float64 `json:"target"`
 	} `json:"goals"`
-	Macros []struct {
-		Name  string `json:"name"`
-		Loops int    `json:"loops"`
-		Steps string `json:"steps"`
-	} `json:"macros"`
+	Macros []ReadyMacro `json:"macros"`
 }
 type Macro struct {
 	ID    string  `json:"id"`
@@ -87,12 +91,13 @@ type Code struct {
 	Reward string `json:"reward"`
 }
 type Game struct {
-	Place  int64  `json:"place"`
-	Name   string `json:"name"`
-	Macros string `json:"macros"` // allowed, not_allowed, unknown
-	Codes  []Code `json:"codes"`
-	Kind   string `json:"kind"`
-	Preset Preset `json:"preset"`
+	Place    int64  `json:"place"`
+	Name     string `json:"name"`
+	Macros   string `json:"macros"` // allowed, not_allowed, unknown
+	Universe int64  `json:"universe"`
+	Codes    []Code `json:"codes"`
+	Kind     string `json:"kind"`
+	Preset   Preset `json:"preset"`
 }
 type Recent struct {
 	Place int64  `json:"place"`
@@ -111,11 +116,16 @@ type Data struct {
 	AgreeAt int64             `json:"agreeAt"`
 	Stats   Stats             `json:"stats"`
 	Phone   Phone             `json:"phone"`
+	Favs    []Fav             `json:"favs"`
+	Uni     map[int64]int64   `json:"uni"`
+	Accent  string            `json:"accent"`
+	Break   float64           `json:"break"`
 }
 type GameList struct {
 	Updated string            `json:"updated"`
 	Games   []Game            `json:"games"`
 	Kinds   map[string]Preset `json:"kinds"`
+	Library []ReadyMacro      `json:"library"`
 }
 
 type app struct {
@@ -132,22 +142,18 @@ type app struct {
 	play     player
 	icons    map[int64]string
 	newTag   string
+	live     map[int64]Live
+	samples  map[int64][]sample
+	found    map[int64]found
+	breaks   int64
 	updating bool
 	since    int64 // when this session started
 }
 
 func newID() string { b := make([]byte, 8); rand.Read(b); return hex.EncodeToString(b) }
 
-func (a *app) load() {
-	b, e := os.ReadFile(a.path)
-	if e == nil {
-		if e := json.Unmarshal(b, &a.d); e != nil {
-			os.Rename(a.path, a.path+".broken") // keep it, start clean
-			a.d = Data{}
-		}
-	} else {
-		a.d.Pin = true
-	}
+// fill makes sure nothing in the saved data is missing.
+func (a *app) fill() {
 	if a.d.Codes == nil {
 		a.d.Codes = map[int64][]Code{}
 	}
@@ -163,6 +169,23 @@ func (a *app) load() {
 	if a.d.Stats.Names == nil {
 		a.d.Stats.Names = map[int64]string{}
 	}
+	if a.d.Uni == nil {
+		a.d.Uni = map[int64]int64{}
+	}
+}
+
+func (a *app) load() {
+	b, e := os.ReadFile(a.path)
+	if e == nil {
+		if e := json.Unmarshal(b, &a.d); e != nil {
+			os.Rename(a.path, a.path+".broken") // keep it, start clean
+			a.d = Data{}
+		}
+	} else {
+		a.d.Pin = true
+	}
+	a.fill()
+	a.live, a.samples, a.found = map[int64]Live{}, map[int64][]sample{}, map[int64]found{}
 	a.icons = map[int64]string{}
 	b, _ = files.ReadFile("data/games.json")
 	json.Unmarshal(b, &a.list)
@@ -284,10 +307,20 @@ func (a *app) second(t time.Time, gap int64) {
 	if a.since > 0 {
 		a.d.Stats.Longest = max(a.d.Stats.Longest, t.Unix()-a.since)
 	}
+	if a.since == 0 {
+		a.breaks = 0
+	} else if b := int64(a.d.Break * 60); b > 0 && (t.Unix()-a.since)/b > a.breaks {
+		a.breaks = (t.Unix() - a.since) / b
+		a.alert("breaks", "Time for a break", fmt.Sprintf("You've been playing for %d minutes.", (t.Unix()-a.since)/60))
+	}
 	for i := range a.d.Timers {
 		x := &a.d.Timers[i]
 		if x.EndsAt > 0 && x.EndsAt <= t.Unix() && !x.Notified {
 			x.Notified = true
+			if x.Repeat && x.Secs > 0 {
+				x.EndsAt += ((t.Unix()-x.EndsAt)/x.Secs + 1) * x.Secs
+				x.Notified = false
+			}
 			a.d.Stats.Timers++
 			a.save()
 			a.alert("timers", x.Name+" is ready", x.Game)
@@ -409,11 +442,11 @@ func (a *app) record(on bool) error {
 func (a *app) url() string { return "http://127.0.0.1:" + port + "/#" + a.token }
 
 type request struct {
-	Do, ID, Name, Code, Mark, Steps string
-	Place                           int64
-	Minutes, Target, Now, Speed     float64
-	Loops                           int
-	On                              bool
+	Do, ID, Name, Code, Mark, Steps, Raw string
+	Place                                int64
+	Minutes, Target, Now, Speed          float64
+	Loops                                int
+	On                                   bool
 }
 
 func clip(s string, n int) string {
@@ -435,6 +468,14 @@ func (a *app) gameName(p int64) string {
 	}
 	if g := a.game(p); g != nil {
 		return g.Name
+	}
+	for _, f := range a.d.Favs {
+		if f.Place == p {
+			return f.Name
+		}
+	}
+	if f, ok := a.found[p]; ok {
+		return f.Name
 	}
 	return "Any game"
 }
@@ -459,7 +500,7 @@ func (a *app) do(q request) error {
 			return errors.New("Pick a time longer than zero")
 		}
 		s := int64(q.Minutes * 60)
-		a.d.Timers = append(a.d.Timers, Timer{ID: newID(), Place: q.Place, Game: a.gameName(q.Place), Name: name, Secs: s, EndsAt: now + s})
+		a.d.Timers = append(a.d.Timers, Timer{ID: newID(), Place: q.Place, Game: a.gameName(q.Place), Name: name, Secs: s, EndsAt: now + s, Repeat: q.On})
 	case "timerStart":
 		for i := range a.d.Timers {
 			if t := &a.d.Timers[i]; t.ID == q.ID {
@@ -605,6 +646,47 @@ func (a *app) do(q request) error {
 		}
 		openRoblox(q.Place)
 		return nil
+	case "fav":
+		keep := []Fav{}
+		for _, f := range a.d.Favs {
+			if f.Place != q.Place {
+				keep = append(keep, f)
+			}
+		}
+		if q.On && q.Place > 0 {
+			keep = append(keep, Fav{Place: q.Place, Name: a.gameName(q.Place), Seen: a.live[q.Place].Updated})
+		}
+		a.d.Favs = keep
+	case "timerRepeat":
+		for i := range a.d.Timers {
+			if a.d.Timers[i].ID == q.ID {
+				a.d.Timers[i].Repeat = q.On
+			}
+		}
+	case "accent":
+		a.d.Accent = clip(q.Name, 10)
+	case "break":
+		if !(q.Minutes >= 0 && q.Minutes <= 1440) {
+			return errors.New("Pick a time up to 24 hours")
+		}
+		a.d.Break, a.breaks = q.Minutes, 0
+		if a.d.Break > 0 && a.since > 0 {
+			a.breaks = (now - a.since) / max(1, int64(a.d.Break*60))
+		}
+	case "request":
+		u, e := requestURL(q.Code, clip(q.Name, 100), clip(q.Steps, 1500))
+		if e != nil {
+			return e
+		}
+		openLink(u)
+		return nil
+	case "requests":
+		openLink("https://github.com/" + repo + "/issues")
+		return nil
+	case "restore":
+		if e := a.restore(q.Raw); e != nil {
+			return e
+		}
 	case "startup":
 		return setStartup(q.On)
 	case "pin":
@@ -628,7 +710,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -678,10 +760,18 @@ func (a *app) handler() http.Handler {
 	m.HandleFunc("GET /api/state", auth(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(a.state()["raw"])
 	}))
+	m.HandleFunc("GET /api/search", auth(func(w http.ResponseWriter, r *http.Request) {
+		l, e := a.search(r.URL.Query().Get("q"))
+		out := map[string]any{"games": l}
+		if e != nil {
+			out["error"] = e.Error()
+		}
+		json.NewEncoder(w).Encode(out)
+	}))
 	m.HandleFunc("POST /api/do", auth(func(w http.ResponseWriter, r *http.Request) {
 		var q request
 		out := map[string]string{}
-		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&q); e != nil {
+		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&q); e != nil {
 			out["error"] = "Check the numbers and try again"
 		} else if q.Do == "update" {
 			if e := a.update(); e != nil {
@@ -746,6 +836,7 @@ func main() {
 	go func() { a.refreshList(); a.loadIcons() }()
 	go a.watch(logs)
 	go a.tick()
+	go a.liveLoop()
 	go a.updateLoop()
 	runPlatform(a)
 }

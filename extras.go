@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -99,7 +98,21 @@ func (s *Stats) view(now time.Time) map[string]any {
 	if len(top) > 6 {
 		top = top[:6]
 	}
-	return map[string]any{"today": s.day(noon), "week": week, "weekSecs": sum, "lastWeek": last,
+	xp := all/60 + s.Goals*50 + s.Timers*5 + s.Codes*2
+	lvl := int64(1)
+	for 25*lvl*lvl <= xp {
+		lvl++
+	}
+	type badge struct {
+		Name string `json:"name"`
+		Desc string `json:"desc"`
+		Now  int64  `json:"now"`
+		Goal int64  `json:"goal"`
+	}
+	badges := []badge{{"Warming up", "Play for 1 hour", all / 3600, 1}, {"Grinder", "Play for 50 hours", all / 3600, 50}, {"No life", "Play for 250 hours", all / 3600, 250},
+		{"On a roll", "Reach a 3-day streak", int64(best), 3}, {"Unstoppable", "Reach a 30-day streak", int64(best), 30}, {"Explorer", "Play 10 games", int64(games), 10},
+		{"Goal getter", "Reach 5 goals", s.Goals, 5}, {"On time", "Finish 25 timers", s.Timers, 25}, {"Code hunter", "Use 20 codes", s.Codes, 20}, {"Robot arm", "10K macro presses", s.Presses, 10000}}
+	return map[string]any{"xp": xp, "level": lvl, "from": 25 * (lvl - 1) * (lvl - 1), "to": 25 * lvl * lvl, "badges": badges, "today": s.day(noon), "week": week, "weekSecs": sum, "lastWeek": last,
 		"streak": streak, "best": best, "all": all, "games": games, "top": top}
 }
 
@@ -208,13 +221,7 @@ func (a *app) addPreset(place int64, kind string) error {
 func (a *app) loadIcons() {
 	for {
 		a.mu.Lock()
-		ids := map[int64]bool{}
-		for _, g := range a.list.Games {
-			ids[g.Place] = true
-		}
-		for _, r := range a.d.Recent {
-			ids[r.Place] = true
-		}
+		ids := a.wanted()
 		var want []string
 		for id := range ids {
 			if a.icons[id] == "" && len(want) < 50 {
@@ -232,14 +239,14 @@ func (a *app) loadIcons() {
 			if getJSON("https://thumbnails.roblox.com/v1/places/gameicons?size=150x150&format=Png&isCircular=false&placeIds="+strings.Join(want, ","), &r) == nil {
 				a.mu.Lock()
 				for _, d := range r.Data {
-					if u, e := url.Parse(d.URL); e == nil && u.Scheme == "https" && strings.HasSuffix(u.Host, ".rbxcdn.com") {
+					if rbxImage(d.URL) {
 						a.icons[d.ID] = d.URL
 					}
 				}
 				a.mu.Unlock()
 			}
 		}
-		time.Sleep(time.Minute)
+		time.Sleep(10 * time.Second)
 	}
 }
 

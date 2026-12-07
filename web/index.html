@@ -3,97 +3,89 @@
 <title>RoGrind</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff7d3b'/%3E%3Cpath d='M12 33 32 13l20 20v11L32 24 12 44z' fill='%2317130f'/%3E%3Cpath d='M22 50 32 40l10 10v5H22z' fill='%2317130f'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#11100f;--side:#0b0a0a;--card:#1b1918;--up:#282523;--line:#332f2c;--ink:#f7f3ee;--dim:#aaa19a;--hot:#ff7d3b;--mint:#6fe0a8;--red:#ff6161;color-scheme:dark}
-*{box-sizing:border-box}[hidden]{display:none!important}
-html{scrollbar-color:var(--up) transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
-h1,h2,h3,.big,.num{font-family:Bahnschrift,"Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-h1{font-size:30px;line-height:1.1;margin:0;overflow-wrap:anywhere}h2{font-size:17px;margin:0}h3{font-size:16px;margin:0}
-p{margin:0}.dim{color:var(--dim);font-size:13px}
-aside{position:fixed;inset:0 auto 0 0;width:188px;background:var(--side);padding:20px 12px;display:flex;flex-direction:column;gap:4px;z-index:2}
-.brand{display:flex;align-items:center;gap:10px;font:700 20px Bahnschrift,"Segoe UI",sans-serif;padding:0 8px 20px}.brand svg{width:34px;height:34px}
-aside button{display:flex;align-items:center;gap:12px;border:0;background:none;color:var(--dim);padding:10px 12px;border-radius:10px;text-align:left;font-weight:600}
-aside button svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-aside button:hover{color:var(--ink)}aside button[aria-current=page]{background:var(--up);color:var(--ink)}aside button[aria-current=page] svg{color:var(--hot)}
-aside .keys{margin-top:auto;padding:0 10px;line-height:2}kbd{font:600 12px "Segoe UI",sans-serif;background:var(--up);border-radius:5px;padding:2px 6px;color:var(--ink);margin-right:5px}
-.wrap{margin-left:188px}main{padding:24px 26px 50px;max-width:1080px}
-button,input,select,textarea{font:inherit;color:inherit;border-radius:9px;border:1px solid transparent;background:var(--up);padding:7px 12px;min-width:0}
-button{cursor:pointer;white-space:nowrap;font-weight:600;font-size:14px;transition:background .12s}button:hover{background:#38332f}
-button.go{background:var(--hot);color:#17130f}button.go:hover{background:#ff965f}button.stop{background:var(--red);color:#17130f}
-button.x{background:none;color:var(--dim);padding:7px 5px}button.x:hover{color:var(--red)}
+:root{--bg:#0a0a0a;--card:#151515;--up:#222;--line:#2a2a2a;--ink:#f5f5f3;--dim:#a1a19c;--hot:#ff7d3b;--mint:#62dd9f;--red:#ff6161;--on:#14100d;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scrollbar-color:#333 transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+h1,h2,h3,.big,.num{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+h1{font-size:30px;line-height:1.12;margin:0;font-weight:700;overflow-wrap:anywhere}h2{font-size:17px;margin:0}h3{font-size:15px;margin:0;overflow-wrap:anywhere}p{margin:0}.dim{color:var(--dim);font-size:13px}
+.top{position:sticky;top:0;z-index:4;background:var(--bg);display:flex;align-items:center;gap:22px;padding:13px 24px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px}.brand svg{width:28px;height:28px}.brand rect{fill:var(--hot)!important}
+nav{display:flex;gap:2px}nav button{background:none;color:var(--dim);padding:8px 13px}nav button:hover{background:none;color:var(--ink)}nav button[aria-current=page]{background:var(--up);color:var(--ink)}
+.lvl{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;white-space:nowrap}.lvl .bar{width:74px;margin:0}
+main{padding:10px 24px 60px;max-width:1240px;margin:auto}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:10px;border:1px solid transparent;background:var(--up);padding:7px 13px;min-width:0}
+button{cursor:pointer;white-space:nowrap;font-weight:600;font-size:13.5px;transition:background .12s}button:hover{background:#333}
+button.go{background:var(--hot);color:var(--on)}button.go:hover{filter:brightness(1.12)}button.stop{background:var(--red);color:var(--on)}button.x{background:none;color:var(--dim);padding:7px 5px}button.x:hover{color:var(--red)}
 :focus-visible{outline:2px solid var(--mint);outline-offset:2px}
-input,textarea,select{width:100%;background:var(--bg);border-color:var(--line)}input[type=checkbox]{width:18px;height:18px;accent-color:var(--hot);flex:none}
-textarea{font-family:Consolas,monospace;min-height:170px;resize:vertical}label{display:block;font-size:13px;color:var(--dim)}
-.card{background:var(--card);border-radius:16px;padding:18px;min-width:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-top:16px}.stack{display:grid;gap:16px;min-width:0}
-.head h2{white-space:nowrap}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
-.hero{display:flex;gap:18px;align-items:center}.hero .t{flex:1;min-width:0}
-.pic{width:44px;height:44px;border-radius:11px;object-fit:cover;background:var(--up);display:grid;place-items:center;font:700 19px Bahnschrift,sans-serif;color:var(--hot);flex:none}.hero .pic{width:84px;height:84px;border-radius:20px;font-size:36px}
-.live-dot{color:var(--mint);font-weight:600}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}.tile{background:var(--card);border-radius:14px;padding:14px 16px;min-width:0}.tile .big{font-size:25px;line-height:1.2}
-.row{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row .t{flex:1;min-width:0;overflow-wrap:anywhere}
-.form{display:flex;gap:8px;align-items:end;margin-top:12px;flex-wrap:wrap}.form>label{flex:1 1 70px}.form>label.w{flex:2 1 130px}
-.scroll{max-height:430px;overflow:auto;margin-right:-8px;padding-right:8px}
-.code{font:700 15px Consolas,monospace}.off{opacity:.55}.off .code{text-decoration:line-through}
-.num{font-size:17px}.ready{color:var(--mint);font-weight:700}
-.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:7px 0 5px}.bar i{display:block;height:100%;background:var(--hot)}.bar.done i{background:var(--mint)}
-.tip{display:flex;gap:14px;align-items:center;margin-top:16px;border:1px solid var(--hot)}.tip .t{flex:1}
-.note{border:1px solid var(--red);margin-bottom:16px}.note button{margin-top:10px}
-.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px}.lib .card{display:flex;flex-direction:column;gap:12px}.lib .top{display:flex;gap:12px;align-items:center}.lib .act{display:flex;gap:8px;margin-top:auto}.lib .act .go{flex:1}
-.chart{display:flex;gap:6px;height:190px;align-items:stretch;margin-top:14px}.chart span{white-space:nowrap}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:12px;color:var(--dim)}.chart i{width:100%;max-width:46px;background:#5a524c;border-radius:7px 7px 2px 2px;min-height:3px}.chart .now i{background:var(--hot)}.chart .now{color:var(--ink);font-weight:600}
-#qr{background:#fff;border-radius:14px;padding:12px;width:190px;flex:none}#qr svg{display:block;width:100%}.phone{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.phone ol{margin:0;padding-left:20px;flex:1 1 260px}.phone li{margin:7px 0}.topic{font:700 15px Consolas,monospace;background:var(--bg);padding:5px 9px;border-radius:7px;overflow-wrap:anywhere}
-.check{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;padding:7px 0}
-#toast{position:fixed;left:50%;translate:-50%;bottom:22px;background:var(--ink);color:#17130f;border-radius:12px;padding:11px 18px;max-width:min(520px,90vw);z-index:5;font-weight:600}
-#live{position:sticky;top:0;z-index:1;background:var(--red);color:#17130f;padding:9px 26px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:700}#live button{background:#17130f;color:var(--ink)}
-@media(max-width:760px){aside{inset:auto 0 0;width:auto;flex-direction:row;padding:5px;justify-content:space-around;border-top:1px solid var(--line)}.brand,.keys{display:none!important}aside button{flex-direction:column;gap:2px;font-size:11px;padding:7px 8px}.wrap{margin:0}main{padding:18px 16px 96px}.grid{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:1fr 1fr}.hero .pic{width:60px;height:60px}#toast{bottom:80px}h1{font-size:25px}}
+input,textarea,select{width:100%;background:#0f0f0f;border-color:var(--line)}input[type=checkbox]{width:17px;height:17px;accent-color:var(--hot);flex:none}textarea{font-family:Consolas,monospace;min-height:150px;resize:vertical}label{display:block;font-size:13px;color:var(--dim)}
+.card{background:var(--card);border-radius:18px;padding:18px;min-width:0}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}.stack{display:grid;gap:16px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.head h2{white-space:nowrap}.sec{margin:28px 0 12px}
+.hero{position:relative;border-radius:22px;overflow:hidden;background:var(--card);min-height:210px;display:flex;align-items:flex-end}
+.hero>.cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero>.shade{position:absolute;inset:0;background:linear-gradient(to right,rgb(10 10 10/.93),rgb(10 10 10/.62) 55%,rgb(10 10 10/.25))}
+.hero .in{position:relative;display:flex;gap:18px;align-items:center;padding:24px;width:100%}.hero .t{flex:1;min-width:0}.hero .dim{color:#d3d3ce}
+.pic{width:42px;height:42px;border-radius:11px;object-fit:cover;background:var(--up);display:grid;place-items:center;font-weight:700;font-size:18px;color:var(--hot);flex:none}.hero .pic{width:88px;height:88px;border-radius:20px;font-size:36px}
+.nums{display:flex;gap:26px;margin-top:14px;flex-wrap:wrap}.nums b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.on{color:var(--mint)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}.tile{background:var(--card);border-radius:16px;padding:14px 16px}.tile .big{font-size:24px;font-weight:700;line-height:1.2}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:16px}.game{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.thumb{aspect-ratio:16/9;width:100%;object-fit:cover;background:var(--up);display:grid;place-items:center;font-size:44px;font-weight:700;color:#4a4a4a}.game .b{padding:13px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}.game .m{display:flex;gap:11px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;flex-wrap:wrap}.game .act{display:flex;gap:8px;margin-top:auto;padding-top:4px}.game .act .go{flex:1}
+.star{position:absolute;top:10px;right:10px;width:36px;height:36px;padding:0;border-radius:50%;background:rgb(10 10 10/.72);display:grid;place-items:center}.hero .star{position:static;width:42px;height:42px}.star svg{width:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}.star[aria-pressed=true] svg{fill:var(--hot);stroke:var(--hot)}
+.tools{display:flex;gap:10px;margin:16px 0 12px}.tools input{font-size:16px;padding:11px 16px;border-radius:13px}.tools select{width:auto;flex:none}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}.chips button{border-radius:20px;background:var(--card);color:var(--dim)}.chips button[aria-pressed=true]{background:var(--ink);color:#111}
+.row{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row .t{flex:1;min-width:0;overflow-wrap:anywhere}.form{display:flex;gap:8px;align-items:end;margin-top:12px;flex-wrap:wrap}.form>label{flex:1 1 70px}.form>label.w{flex:2 1 130px}
+.scroll{max-height:430px;overflow:auto;margin-right:-8px;padding-right:8px}.code{font:700 15px Consolas,monospace}.off{opacity:.55}.off .code{text-decoration:line-through}.num{font-size:16px;white-space:nowrap}.ready{color:var(--mint);font-weight:700}
+.bar{height:7px;background:var(--up);border-radius:4px;overflow:hidden;margin:7px 0 5px}.bar i{display:block;height:100%;background:var(--hot)}.bar.done i{background:var(--mint)}
+.tip{display:flex;gap:14px;align-items:center;margin-top:14px}.tip .t{flex:1}.note{border:1px solid var(--red);margin-bottom:14px}.note button{margin-top:10px}
+.ready-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}.ready-grid .card{display:flex;flex-direction:column;gap:6px;padding:15px 16px}.ready-grid button{margin-top:auto;align-self:flex-start}
+.chart{display:flex;gap:6px;height:190px;margin-top:14px}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:12px;color:var(--dim)}.chart span{white-space:nowrap}.chart i{width:100%;max-width:46px;background:#4b4b4b;border-radius:7px 7px 2px 2px;min-height:3px}.chart .now i{background:var(--hot)}.chart .now{color:var(--ink);font-weight:600}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}.badges .card{padding:14px 16px}.badges .done h3{color:var(--mint)}
+#qr{background:#fff;border-radius:14px;padding:12px;width:180px;flex:none}#qr svg{display:block;width:100%}.phone{display:flex;gap:24px;align-items:center;flex-wrap:wrap}.phone ol{margin:0;padding-left:20px;flex:1 1 220px}.phone li{margin:7px 0}.topic{font:700 14px Consolas,monospace;background:#0f0f0f;padding:4px 8px;border-radius:7px;overflow-wrap:anywhere}
+.check{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:14.5px;padding:6px 0}.sw{display:flex;gap:10px;margin-top:12px}.sw button{width:36px;height:36px;border-radius:50%;padding:0}.sw button[aria-pressed=true]{outline:2px solid #fff;outline-offset:3px}
+#toast{position:fixed;left:50%;translate:-50%;bottom:22px;background:var(--ink);color:#111;border-radius:13px;padding:11px 18px;max-width:min(520px,90vw);z-index:6;font-weight:600}
+#live{background:var(--red);color:var(--on);padding:8px 24px;display:flex;align-items:center;justify-content:space-between;font-weight:700}#live button{background:#14100d;color:#fff}
+@media(max-width:820px){.top{flex-wrap:wrap;gap:6px 12px;padding:10px 14px}nav{order:3;width:100%;overflow-x:auto}nav button{padding:7px 10px}main{padding:8px 14px 60px}.grid{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:1fr 1fr}.hero .in{padding:16px;flex-wrap:wrap}.hero .pic{width:60px;height:60px}h1{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<aside><div class="brand"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#ff7d3b"/><path d="M12 33 32 13l20 20v11L32 24 12 44z" fill="#17130f"/><path d="M22 50 32 40l10 10v5H22z" fill="#17130f"/></svg>RoGrind</div>
-<button data-p="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg>Home</button>
-<button data-p="macros"><svg viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 9-12h-7z"/></svg>Macros</button>
-<button data-p="presets"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg>Presets</button>
-<button data-p="stats"><svg viewBox="0 0 24 24"><path d="M4 20V11M12 20V4M20 20v-6"/></svg>Stats</button>
-<button data-p="phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>Phone</button>
-<div class="keys dim"><div><kbd>F6</kbd>Run macro</div><div><kbd>F7</kbd>Record</div><div><kbd>F8</kbd>Show or hide</div><div><kbd>End</kbd>Stop fast</div></div></aside>
-<div class="wrap"><div id="live" hidden><span></span><button>Stop</button></div><main>
-<div id="newver" class="card tip" style="margin:0 0 18px" hidden><div class="t"><h3></h3><p class="dim">RoGrind closes and reopens by itself. Your stuff stays saved.</p></div><button class="go">Update now</button></div>
+<div class="top"><div class="brand"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#ff7d3b"/><path d="M12 33 32 13l20 20v11L32 24 12 44z" fill="#17130f"/><path d="M22 50 32 40l10 10v5H22z" fill="#17130f"/></svg>RoGrind</div>
+<nav><button data-p="home" aria-current="page">Home</button><button data-p="games">Games</button><button data-p="macros">Macros</button><button data-p="stats">Stats</button><button data-p="requests">Requests</button><button data-p="settings">Settings</button></nav>
+<div class="lvl"><span id="lv"></span><div class="bar"><i id="lvbar"></i></div></div></div>
+<div id="live" hidden><span></span><button>Stop</button></div><main>
+<div id="newver" class="card tip" style="margin:0 0 14px" hidden><div class="t"><h3></h3><p class="dim">RoGrind closes and reopens by itself. Your stuff stays saved.</p></div><button class="go">Update now</button></div>
 <div id="warn" class="card note" hidden></div>
-<section id="p-home">
- <div class="hero"><div id="pic"></div><div class="t"><h1 id="game">No game yet</h1><p class="dim" id="sub"></p></div></div>
- <div class="tiles" id="tiles"></div>
+<section id="p-home"><div class="hero" id="hero"></div><div class="tiles" id="tiles"></div>
  <div class="card tip" id="tip" hidden><div class="t"><h3></h3><p class="dim"></p></div><button class="go">Add preset</button></div>
- <div class="grid"><div class="card"><div class="head"><h2>Codes</h2><span class="dim" id="upd"></span></div><div id="codes" class="scroll"></div>
+ <div id="favbox"><div class="head sec"><h2>Favorites</h2><button id="findmore">Find games</button></div><div class="games" id="favs"></div></div>
+ <div class="grid"><div class="stack"><div class="card"><div class="head"><h2>Codes</h2><span class="dim" id="upd"></span></div><div id="codes" class="scroll"></div>
  <form class="form" id="f-code"><label class="w">Add a code<input name="code" maxlength="80" autocomplete="off"></label><button>Add</button></form></div>
+ <div class="card"><div class="head"><h2>Jump back in</h2></div><div id="recent"></div></div></div>
  <div class="stack"><div class="card"><div class="head"><h2>Timers</h2></div><div id="timers"></div>
- <form class="form" id="f-timer"><label class="w">What for<input name="name" placeholder="Daily reward" maxlength="60" autocomplete="off"></label><label>Hours<input name="h" type="number" min="0" step="any" placeholder="0"></label><label>Minutes<input name="m" type="number" min="0" step="any" placeholder="0"></label><button>Start</button></form></div>
+ <form class="form" id="f-timer"><label class="w">What for<input name="name" placeholder="Daily reward" maxlength="60" autocomplete="off"></label><label>Hours<input name="h" type="number" min="0" step="any" placeholder="0"></label><label>Minutes<input name="m" type="number" min="0" step="any" placeholder="0"></label><button>Start</button><label class="check" style="flex:1 1 100%"><input type="checkbox" name="rep">Start again by itself</label></form></div>
  <div class="card"><div class="head"><h2>Goals</h2></div><div id="goals"></div>
- <form class="form" id="f-goal"><label class="w">Goal<input name="name" placeholder="Get 1M coins" maxlength="60" autocomplete="off"></label><label>Have now<input name="now" type="number" step="any" placeholder="0"></label><label>Target<input name="target" type="number" step="any"></label><button>Add</button></form></div>
- <div class="card"><div class="head"><h2>Jump back in</h2></div><div id="recent"></div></div></div></div>
-</section>
-<section id="p-macros" hidden>
- <div class="card note" id="agree" hidden><h3>Macros can get you banned</h3><p>Some games ban them, and Roblox could act on your account too. Check the game's rules first. RoGrind doesn't hide macros.</p><button class="go">I get it</button></div>
- <div class="card"><div class="head"><h2>Your macros</h2><span class="dim">F6 runs the one you picked</span></div><div id="macros"></div>
- <div class="form"><button class="go" id="rec">Record (F7)</button><button id="clicker">New auto-clicker</button><button id="holder">New key-holder</button></div></div>
- <form id="f-macro" class="card" style="margin-top:16px" hidden><h2 style="margin-bottom:10px">Edit macro</h2><input type="hidden" name="id">
-  <label>Name<input name="name" maxlength="60" autocomplete="off"></label>
+ <form class="form" id="f-goal"><label class="w">Goal<input name="name" placeholder="Get 1M coins" maxlength="60" autocomplete="off"></label><label>Have now<input name="now" type="number" step="any" placeholder="0"></label><label>Target<input name="target" type="number" step="any"></label><button>Add</button></form></div></div></div></section>
+<section id="p-games" hidden><h1>Games</h1><div class="tools"><input id="q" type="search" placeholder="Search games and presets" aria-label="Search games and presets" autocomplete="off"><select id="sort" aria-label="Sort games"><option value="playing">Most online</option><option value="visits">Most visits</option><option value="like">Best rated</option><option value="name">A to Z</option></select></div>
+ <div class="chips" id="chips"></div><div class="games" id="lib"></div>
+ <div class="card tip" id="rbx" hidden><div class="t"><h3></h3><p class="dim">Add any game to your favorites and give it a preset.</p></div><button class="go">Search all of Roblox</button></div>
+ <div class="games" id="found" style="margin-top:16px"></div></section>
+<section id="p-macros" hidden><div class="card note" id="agree" hidden><h3>Macros can get you banned</h3><p>Some games ban them, and Roblox could act on your account too. Check the game's rules first. RoGrind doesn't hide macros.</p><button class="go">I get it</button></div>
+ <div class="card"><div class="head"><h2>Your macros</h2><span class="dim">F6 run · F7 record · F8 show or hide · End stop fast</span></div><div id="macros"></div><div class="form"><button class="go" id="rec">Record (F7)</button><button id="blank">New macro</button><button id="paste">Paste a shared macro</button></div></div>
+ <form id="f-macro" class="card" style="margin-top:16px" hidden><h2 style="margin-bottom:10px">Edit macro</h2><input type="hidden" name="id"><label>Name<input name="name" maxlength="60" autocomplete="off"></label>
   <div class="form"><label>Repeats (0 is endless)<input name="loops" type="number" min="0" value="1"></label><label>Speed<select name="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="2">2x</option><option value="4">4x</option></select></label><label>Works in<select name="place"></select></label></div>
-  <label style="margin-top:10px">Steps<textarea name="steps" spellcheck="false"></textarea></label>
-  <p class="dim">One per line: click, rclick, key E, hold W 2000, wait 500. Times are in milliseconds.</p>
-  <div class="form"><button class="go">Save macro</button><button type="button" id="cancel">Cancel</button></div></form>
-</section>
-<section id="p-presets" hidden><h1>Presets</h1><p class="dim">One click adds timers, goals and macros for a game. Change anything after.</p>
- <div class="lib" id="lib"></div><h2 style="margin-top:30px">For any other game</h2><p class="dim" id="anytxt"></p><div class="lib" id="kinds"></div></section>
-<section id="p-stats" hidden><h1>Stats</h1><div class="tiles" id="s1"></div>
- <div class="grid"><div class="card"><div class="head"><h2>Last 7 days</h2><span class="dim" id="cmp"></span></div><div class="chart" id="chart"></div></div><div class="card"><div class="head"><h2>Most played</h2></div><div id="top"></div></div></div>
- <div class="tiles" id="s2" style="margin-top:16px"></div><p class="dim" style="margin-top:12px">Counted while RoGrind is open.</p></section>
-<section id="p-phone" hidden><h1>Phone alerts</h1><p class="dim">Get a notification on your phone, even when you're away from your PC.</p>
- <div class="card" id="ph-off" style="margin-top:16px"><h3>Connect your phone</h3><p style="margin:6px 0 14px">RoGrind uses ntfy, a free app for iPhone and Android. You don't need an account.</p><button class="go">Connect phone</button></div>
- <div class="card" id="ph-on" style="margin-top:16px"><div class="phone"><div id="qr"></div><ol><li>Get <b>ntfy</b> from the App Store or Google Play.</li><li>In ntfy, tap <b>+</b> and type this name:<br><span class="topic" id="topic"></span></li><li>Tap <b>Subscribe</b>, then send a test.</li></ol></div>
-  <p class="dim" style="margin-top:12px">The code opens your alert page. Keep the name private: anyone who has it can see your alerts or send you fake ones.</p>
-  <div class="form"><button class="go" id="ph-test">Send a test</button><button id="ph-copy">Copy name</button><button id="ph-dis">Disconnect</button></div></div>
- <div class="card" id="ph-kinds" style="margin-top:16px"><h3>Send me</h3><label class="check"><input type="checkbox" data-k="timers">Timers that are ready</label><label class="check"><input type="checkbox" data-k="goals">Goals I reach</label><label class="check"><input type="checkbox" data-k="macros">Macros that end</label></div>
- <div class="card" style="margin-top:16px"><h3>App settings</h3><div class="form"><button id="pin"></button><button id="boot"></button><button id="chk">Check for updates</button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div></section>
-</main></div><div id="toast" role="status" hidden></div>
+  <label style="margin-top:10px">Steps<textarea name="steps" spellcheck="false"></textarea></label><p class="dim">One per line: click, rclick, key E, hold W 2000, wait 500. Times are in milliseconds.</p><div class="form"><button class="go">Save macro</button><button type="button" id="cancel">Cancel</button></div></form>
+ <div class="head sec"><h2>Ready-made macros</h2><select id="mg" style="width:auto" aria-label="Pick a game"></select></div><div class="ready-grid" id="ready"></div></section>
+<section id="p-stats" hidden><h1>Stats</h1><div class="tiles" id="s1"></div><div class="grid"><div class="card"><div class="head"><h2>Last 7 days</h2><span class="dim" id="cmp"></span></div><div class="chart" id="chart"></div></div><div class="card"><div class="head"><h2>Most played</h2></div><div id="topg"></div></div></div>
+ <div class="tiles" id="s2" style="margin-top:16px"></div><h2 class="sec">Badges</h2><div class="badges" id="badges"></div><p class="dim" style="margin-top:14px">Counted while RoGrind is open. You earn XP by playing, reaching goals, finishing timers and using codes.</p></section>
+<section id="p-requests" hidden><h1>Requests</h1><p class="dim">Want a game, macro or feature in RoGrind? Ask for it.</p>
+ <form class="card" id="f-req" style="margin-top:16px;max-width:640px"><label>What kind<select name="kind"><option value="game">Add a game</option><option value="macro">Make a macro</option><option value="code">Add a code</option><option value="idea">New idea</option><option value="bug">Something's broken</option></select></label><label style="margin-top:10px">Title<input name="title" maxlength="100" autocomplete="off" placeholder="Add King Legacy"></label><label style="margin-top:10px">Details<textarea name="text" maxlength="1500" style="font-family:inherit;min-height:100px"></textarea></label>
+ <p class="dim" style="margin-top:8px">This opens GitHub with your request filled in. Sign in and press Create there. Requests are public.</p><div class="form"><button class="go">Open request</button><button type="button" id="seereq">See all requests</button></div></form></section>
+<section id="p-settings" hidden><h1>Settings</h1><div class="grid"><div class="stack">
+ <div class="card" id="ph-off"><h2>Phone alerts</h2><p style="margin:6px 0 14px">Get notified when you're away from your PC. RoGrind uses ntfy, a free app for iPhone and Android.</p><button class="go">Connect phone</button></div>
+ <div class="card" id="ph-on"><h2 style="margin-bottom:12px">Phone alerts</h2><div class="phone"><div id="qr"></div><ol><li>Get <b>ntfy</b> from the App Store or Google Play.</li><li>In ntfy, tap <b>+</b> and type this name:<br><span class="topic" id="topic"></span></li><li>Tap <b>Subscribe</b>, then send a test.</li></ol></div><p class="dim" style="margin-top:12px">The code opens your alert page. Keep the name private: anyone who has it can see your alerts or send you fake ones.</p><div class="form"><button class="go" id="ph-test">Send a test</button><button id="ph-copy">Copy name</button><button id="ph-dis">Disconnect</button></div></div>
+ <div class="card" id="ph-kinds"><h2>Send to my phone</h2><label class="check"><input type="checkbox" data-k="timers">Timers that are ready</label><label class="check"><input type="checkbox" data-k="goals">Goals I reach</label><label class="check"><input type="checkbox" data-k="macros">Macros that end</label><label class="check"><input type="checkbox" data-k="updates">Favorite games that update</label><label class="check"><input type="checkbox" data-k="breaks">Break reminders</label></div></div>
+ <div class="stack"><div class="card"><h2>Color</h2><div class="sw" id="sw"></div></div>
+ <div class="card"><h2>Break reminder</h2><label style="margin-top:8px">Remind me after playing for<select id="brk"><option value="0">Never</option><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option></select></label></div>
+ <div class="card"><h2>App</h2><div class="form"><button id="pin"></button><button id="boot"></button><button id="chk">Check for updates</button><button id="quit">Quit RoGrind</button></div><p class="dim" id="ver" style="margin-top:10px"></p></div>
+ <div class="card"><h2>Backup</h2><p class="dim">Save your timers, goals, macros, favorites and stats to a file.</p><div class="form"><button id="exp">Save backup</button><button id="imp">Load backup</button><input id="file" type="file" accept=".json" hidden></div></div></div></div></section>
+</main><div id="toast" role="status" hidden></div>
 <script>
+const AC={orange:'#ff7d3b',pink:'#ff7fb6',blue:'#63b3ff',purple:'#b496ff',green:'#5fdc8c',white:'#eeeeec'};let chip='All',found=[],lastP=null;
 const $=q=>document.querySelector(q);let tok=location.hash.slice(1),S=null,skew=0,seenDraft=null,keys={};
 try{if(tok)sessionStorage.t=tok;else tok=sessionStorage.t||''}catch{}
 history.replaceState(null,'','/');
@@ -101,7 +93,7 @@ function el(t,c,x,...k){const e=document.createElement(t);if(c)e.className=c;if(
 function btn(x,f,c,label){const b=el('button',c,x);b.type='button';if(label){b.ariaLabel=label;b.title=label}b.onclick=f;return b}
 let tt;function toast(m){$('#toast').textContent=m;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,3500)}
 async function act(o){let r;try{r=await(await fetch('/api/do',{method:'POST',headers:{'X-RoGrind':tok},body:JSON.stringify(o)})).json()}catch{toast("RoGrind isn't running. Open it again.");return false}if(r.error){toast(r.error);return false}await load();return true}
-async function load(){let j;try{const r=await fetch('/api/state',{headers:{'X-RoGrind':tok}});if(!r.ok)throw 0;j=await r.json()}catch{$('#game').textContent='RoGrind is closed';$('#sub').textContent='Open RoGrind.exe again.';return}S=j;skew=S.now-Date.now()/1000;draw()}
+async function load(){let j;try{const r=await fetch('/api/state',{headers:{'X-RoGrind':tok}});if(!r.ok)throw 0;j=await r.json()}catch{$('#warn').hidden=false;$('#warn').textContent='RoGrind is closed. Open it again from your desktop.';return}S=j;skew=S.now-Date.now()/1000;draw()}
 const now=()=>Date.now()/1000+skew,P=()=>S.cur.place;
 function dur(s){s=Math.max(0,Math.ceil(s));const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s/60)%60;return d?`${d}d ${h}h`:h?`${h}h ${m}m`:m?`${m}m ${s%60}s`:`${s}s`}
 function hrs(s){const m=Math.floor(s/60);return m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`}
@@ -109,16 +101,28 @@ const fmt=n=>Math.abs(n)>=1e4?new Intl.NumberFormat('en',{notation:'compact',max
 // only rebuild a piece when its content changed, so nothing flickers while you type
 function list(id,sig,rows,empty){sig=JSON.stringify(sig);if(keys[id]===sig)return;keys[id]=sig;const r=rows();$(id).replaceChildren(...(r.length?r:[el('p','dim',empty)]))}
 function pic(place,name){const u=S.icons?.[place];if(u){const i=el('img','pic');i.src=u;i.alt='';i.onerror=()=>i.replaceWith(el('div','pic',(name||'?')[0]));return i}return el('div','pic',(name||'–')[0])}
+const L=pl=>S.live?.[pl]||{};const isFav=pl=>(S.d.favs||[]).some(f=>f.place===pl);
+const nm=pl=>S.list.games.find(x=>x.place===pl)?.name||(S.d.stats.names||{})[pl]||(S.d.favs||[]).find(f=>f.place===pl)?.name||'One game';
+function star(pl,name){const b=btn('',()=>act({do:'fav',place:pl,on:!isFav(pl)}).then(k=>k&&toast(isFav(pl)?'Added to favorites':'Removed from favorites')),'star',(isFav(pl)?'Remove from favorites: ':'Add to favorites: ')+name);b.setAttribute('aria-pressed',isFav(pl));b.innerHTML='<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z"/></svg>';return b}
+function cover(pl,name){const u=L(pl).cover;if(u){const i=el('img','thumb');i.src=u;i.alt='';i.loading='lazy';i.onerror=()=>i.replaceWith(el('div','thumb',(name||'?')[0]));return i}return el('div','thumb',(name||'?')[0])}
+function meta(pl){const l=L(pl),o=[];if(l.visits||l.playing)o.push(el('span','on',fmt(l.playing)+' online'+(l.trend>=5?' ▲':l.trend<=-5?' ▼':'')));if(l.visits)o.push(el('span','',fmt(l.visits)+' visits'));if(l.like>0)o.push(el('span','',l.like+'% liked'));return el('div','m',null,...(o.length?o:['Loading live numbers']))}
+function gameCard(pl,name,sub,...acts){return el('div','game',null,cover(pl,name),star(pl,name),el('div','b',null,el('h3','',name),meta(pl),...(sub?[el('p','dim',sub)]:[]),el('div','act',null,...acts)))}
+const playBtn=(pl,c)=>btn('Play',()=>act({do:'open',place:pl}),c);
 const tile=(v,l)=>el('div','tile',null,el('div','big',v),el('div','dim',l));
-function timerRow(t){const n=el('span','num');n.dataset.end=t.endsAt;return el('div','row',null,el('div','t',null,el('div','',t.name),el('div','dim',t.game)),n,btn(t.endsAt?'Restart':'Start',()=>act({do:'timerStart',id:t.id}),t.endsAt?'':'go'),btn('✕',()=>act({do:'delete',id:t.id}),'x','Delete '+t.name))}
+function timerRow(t){const n=el('span','num');n.dataset.end=t.endsAt;return el('div','row',null,el('div','t',null,el('div','',t.name),el('div','dim',t.game+(t.repeat?' · repeats':''))),n,btn(t.endsAt?'Restart':'Start',()=>act({do:'timerStart',id:t.id}),t.endsAt?'':'go'),btn('✕',()=>act({do:'delete',id:t.id}),'x','Delete '+t.name))}
 function tick(){if(!S)return;document.querySelectorAll('[data-end]').forEach(n=>{const e=+n.dataset.end,l=e-now();n.textContent=!e?'':l>0?dur(l):'Ready';n.classList.toggle('ready',!!e&&l<=0)});
  const up=(S.d.timers||[]).filter(t=>t.endsAt).sort((a,b)=>a.endsAt-b.endsAt),rd=up.filter(t=>t.endsAt<=now()).length,nx=up.find(t=>t.endsAt>now()),s=S.stats;
  const v=[[hrs(s.today),'Played today'],[s.streak+(s.streak===1?' day':' days'),'Streak'],[rd,rd===1?'Timer ready':'Timers ready'],[nx?dur(nx.endsAt-now()):'None',nx?'Until '+nx.name:'Next timer']];
  list('#tiles',v,()=>v.map(x=>tile(...x)));
- if(P())$('#sub').replaceChildren(el('span','live-dot','Playing for '+hrs(now()-S.since)),' · '+({allowed:'Macros allowed',not_allowed:'Macros not allowed here'}[S.game?.macros]||'Macro rules unknown'))}
+ const pf=$('#pf');if(pf&&P())pf.textContent='Playing for '+hrs(now()-S.since)}
 function draw(){const d=S.d,p=P(),g=S.game,s=S.stats;
- $('#game').textContent=p?S.cur.name:'Ready when you are';if(!p)$('#sub').textContent='Join a Roblox game and it shows up here.';
- list('#pic',[p,S.icons?.[p]],()=>[p?pic(p,S.cur.name):pic(0,'?')]);
+ const l=L(p);list('#hero',[p,S.cur.name,l.cover,l.playing,l.visits,l.like,l.favs,S.icons?.[p],g?.macros,p&&isFav(p)],()=>{const o=[];if(p&&l.cover){const c=el('img','cover');c.src=l.cover;c.alt='';o.push(c,el('div','shade'))}
+  if(!p){o.push(el('div','in',null,el('div','t',null,el('h1','','Ready to grind?'),el('p','dim','Join a Roblox game and it shows up here with its codes, timers and macros.')),btn('Find a game',()=>tab('games'),'go')));return o}
+  const t=el('p','');const pf=el('span','on');pf.id='pf';t.append(pf,el('span','dim',' · '+({allowed:'Macros allowed',not_allowed:'Macros not allowed here'}[g?.macros]||'Macro rules unknown')));
+  const N=(v,x)=>el('div','',null,el('b','',v),el('span','dim',x));const n=el('div','nums',null);if(l.visits){n.append(N(fmt(l.playing),'Online now'),N(fmt(l.visits),'Visits'),N(fmt(l.favs),'Favorites'));if(l.like>0)n.append(N(l.like+'%','Like it'))}
+  o.push(el('div','in',null,pic(p,S.cur.name),el('div','t',null,el('h1','',S.cur.name),t,n),star(p,S.cur.name)));return o});
+ document.documentElement.style.setProperty('--hot',AC[d.accent]||AC.orange);$('#lv').textContent='Level '+s.level;$('#lvbar').style.width=(s.xp-s.from)/(s.to-s.from)*100+'%';
+ const fv=d.favs||[];$('#findmore').textContent=fv.length?'Find more':'Find games';list('#favs',[fv,fv.map(f=>L(f.place))],()=>fv.map(f=>gameCard(f.place,f.name,'',playBtn(f.place,'go'))),'Tap the star on any game to keep it here. You also get told when it updates.');
  $('#newver').hidden=!S.newTag;if(S.newTag){$('#newver h3').textContent='RoGrind '+S.newTag.slice(1)+' is out';const b=$('#newver button');b.disabled=S.updating;b.textContent=S.updating?'Updating…':'Update now'}
  $('#warn').hidden=!S.warn;$('#warn').textContent=S.warn;$('#upd').textContent=g?.codes?.length?'Updated '+S.updated:'';
  const live=S.recording?'Recording what you do in Roblox':S.playing?S.playing+': '+S.playMsg:'';$('#live').hidden=!live;$('#live span').textContent=live;
@@ -141,40 +145,58 @@ function draw(){const d=S.d,p=P(),g=S.game,s=S.stats;
   return el('div','row',null,el('div','t',null,el('div','',x.name),el('div','bar'+(x.pc>=100?' done':''),null,i),el('div','dim',x.txt)),inp,btn('✕',()=>act({do:'delete',id:x.id}),'x','Delete '+x.name))}),'No goals yet.');
  const rs=(d.recent||[]).slice(0,5);list('#recent',[rs,S.icons],()=>rs.map(r=>el('div','row',null,pic(r.place,r.name),el('div','t',r.name),btn('Play',()=>act({do:'open',place:r.place})))),'Games you play show up here.');
  $('#agree').hidden=!!d.agreeAt;const ms=(d.macros||[]).filter(m=>!m.place||!p||m.place===p);
- const gn=pl=>(d.stats.names||{})[pl]||S.list.games.find(x=>x.place===pl)?.name||'One game';
- list('#macros',[ms,d.active,S.playing],()=>ms.map(m=>el('div','row',null,el('div','t',null,el('div','',m.name),el('div','dim',(m.place?gn(m.place):'Any game')+' · '+(m.loops?m.loops+'x':'until stopped'))),
-  m.id===d.active?el('span','ready','F6'):btn('Use F6',()=>act({do:'macroActive',id:m.id})),btn('Edit',()=>edit(m)),
+ list('#macros',[ms,d.active,S.playing],()=>ms.map(m=>el('div','row',null,el('div','t',null,el('div','',m.name),el('div','dim',(m.place?nm(m.place):'Any game')+' · '+(m.loops?m.loops+'x':'until stopped'))),
+  m.id===d.active?el('span','ready','F6'):btn('Use F6',()=>act({do:'macroActive',id:m.id})),btn('Share',()=>copy(shareText(m),'Copied. Paste it to a friend')),btn('Edit',()=>edit(m)),
   S.playing===m.name?btn('Stop',()=>act({do:'macroStop'}),'stop'):btn('Run',()=>act({do:'macroPlay',id:m.id}),'go'),btn('✕',()=>confirmDel(m),'x','Delete '+m.name))),'No macros yet. Record one, or add a preset.');
  $('#rec').textContent=S.recording?'Stop recording (F7)':'Record (F7)';$('#rec').className=S.recording?'stop':'go';
  if(seenDraft!==null&&S.draftN!==seenDraft){if(S.draft){tab('macros');edit({name:'New macro',loops:1,speed:1,place:p,steps:S.draft})}else toast('Nothing was recorded. Press keys or click inside Roblox.')}seenDraft=S.draftN;
  const has=x=>[[(x.timers||[]).length,'timer'],[(x.goals||[]).length,'goal'],[(x.macros||[]).length,'macro']].filter(y=>y[0]).map(([n,w])=>n+' '+w+(n>1?'s':'')).join(', ');
  const G=S.list.games,full=G.map(x=>{const o=own(x.place);return mine(x.preset).every(n=>o.has(n))});
- list('#lib',[G,full,S.icons],()=>G.map((x,i)=>el('div','card',null,el('div','top',null,pic(x.place,x.name),el('div','',null,el('h3','',x.name),el('div','dim',x.kind))),el('p','',x.preset.note),el('p','dim',has(x.preset)+((x.codes||[]).length?', '+x.codes.length+' codes':'')),
-  el('div','act',null,full[i]?btn('Added',()=>toast('You already have this one')):btn('Add preset',()=>act({do:'preset',place:x.place}).then(k=>k&&toast('Added to '+x.name)),'go'),btn('Play',()=>act({do:'open',place:x.place}))))));
- $('#anytxt').textContent=p?'Adds to '+S.cur.name+'.':'Join a game first, then pick what kind it is.';
- list('#kinds',[S.list.kinds,p],()=>Object.entries(S.list.kinds||{}).map(([k,x])=>el('div','card',null,el('h3','',k),el('p','',x.note),el('p','dim',has(x)),el('div','act',null,btn('Add preset',()=>act({do:'preset',place:p,name:k}).then(y=>y&&toast('Added to '+S.cur.name)),'go')))));
+ const ks=['All','Favorites',...new Set(G.map(x=>x.kind))];list('#chips',[ks,chip],()=>ks.map(k=>{const b=btn(k,()=>{chip=k;draw()});b.setAttribute('aria-pressed',k===chip);return b}));
+ const qv=$('#q').value.trim().toLowerCase(),so=$('#sort').value;
+ const extra=fv.filter(f=>!G.some(x=>x.place===f.place)).map(f=>({place:f.place,name:f.name,kind:'Favorites',fav:1}));
+ const sh=[...G,...(chip==='Favorites'||qv?extra:[])].filter(x=>(chip==='All'||(chip==='Favorites'?isFav(x.place):x.kind===chip))&&(!qv||(x.name+' '+x.kind+' '+(x.preset?.macros||[]).map(m=>m.name).join(' ')).toLowerCase().includes(qv))).sort((a,b)=>so==='name'?a.name.localeCompare(b.name):(L(b.place)[so]||0)-(L(a.place)[so]||0));
+ list('#lib',[sh.map(x=>[x.place,L(x.place),isFav(x.place),x.preset&&full[G.indexOf(x)]])],()=>sh.map(x=>x.fav?anyCard(x):gameCard(x.place,x.name,has(x.preset)+((x.codes||[]).length?', '+x.codes.length+' codes':''),full[G.indexOf(x)]?btn('Preset added',()=>toast('You already have this one')):btn('Add preset',()=>act({do:'preset',place:x.place}).then(k=>k&&toast('Added to '+x.name)),'go'),playBtn(x.place))),qv?'No presets match that.':chip==='Favorites'?'Tap the star on a game to add it here.':'Nothing here yet.');
+ $('#rbx').hidden=!qv;$('#rbx h3').textContent='Looking for “'+$('#q').value.trim()+'”?';
+ list('#found',[found,found.map(x=>[L(x.place),isFav(x.place)])],()=>found.map(anyCard),'');if(!found.length)$('#found').replaceChildren();
+ const mg=$('#mg');const opt=[[0,'Works anywhere'],...G.map(x=>[x.place,x.name]).sort((a,b)=>a[1].localeCompare(b[1]))];if(mg.options.length!==opt.length){mg.replaceChildren(...opt.map(([v,n])=>{const e=el('option','',n);e.value=v;return e}));mg.value=g?p:0}
+ if(p!==lastP){lastP=p;if(p)mg.value=g?p:0}
+ const mp=+mg.value,rm=mp?G.find(x=>x.place===mp)?.preset.macros||[]:S.list.library||[],hv=x=>(d.macros||[]).some(m=>m.name===x.name&&m.place===mp);
+ list('#ready',[mp,rm,rm.map(hv)],()=>rm.map(x=>el('div','card',null,el('h3','',x.name),el('p','dim',x.note),hv(x)?el('span','ready','Added'):btn('Add macro',()=>act({do:'macroSave',name:x.name,loops:x.loops,speed:1,place:mp,steps:x.steps}).then(k=>k&&toast('Added. Pick Use F6 to run it in game')),'go'))));
  const st=d.stats,a1=[[hrs(s.weekSecs),'This week'],[hrs(s.all),'All time'],[s.streak+(s.streak===1?' day':' days'),'Streak (best '+s.best+')'],[hrs(st.longest),'Longest session']];list('#s1',a1,()=>a1.map(x=>tile(...x)));
  const a2=[[fmt(s.games),'Games played'],[fmt(st.sessions),'Sessions'],[fmt(st.goals),'Goals reached'],[fmt(st.timers),'Timers finished'],[fmt(st.codes),'Codes used'],[fmt(st.runs),'Macro runs'],[fmt(st.presses),'Macro presses'],[st.sessions?hrs(s.all/st.sessions):'0m','Average session']];list('#s2',a2,()=>a2.map(x=>tile(...x)));
  const mx=Math.max(60,...s.week.map(x=>x.secs)),df=s.weekSecs-s.lastWeek;$('#cmp').textContent=s.lastWeek?hrs(Math.abs(df))+(df>=0?' more':' less')+' than last week':'';
  list('#chart',s.week,()=>s.week.map((x,n)=>{const i=el('i');i.style.height=x.secs/mx*140+'px';return el('div',n===6?'now':'',null,el('span','',x.secs?hrs(x.secs):''),i,el('span','',n===6?'Today':x.day))}));
- list('#top',[s.top,S.icons],()=>s.top.map(x=>{const i=el('i');i.style.width=x.secs/s.top[0].secs*100+'%';return el('div','row',null,pic(x.place,x.name),el('div','t',null,el('div','',x.name||'A game'),el('div','bar',null,i)),el('span','num',hrs(x.secs)))}),'Play something and it shows up here.');
+ list('#topg',[s.top,S.icons],()=>s.top.map(x=>{const i=el('i');i.style.width=x.secs/s.top[0].secs*100+'%';return el('div','row',null,pic(x.place,x.name),el('div','t',null,el('div','',x.name||'A game'),el('div','bar',null,i)),el('span','num',hrs(x.secs)))}),'Play something and it shows up here.');
+ list('#badges',s.badges,()=>s.badges.map(x=>{const ok=x.now>=x.goal,i=el('i');i.style.width=Math.min(100,x.now/x.goal*100)+'%';return el('div','card'+(ok?' done':''),null,el('h3','',x.name),el('p','dim',x.desc),el('div','bar'+(ok?' done':''),null,i),el('p','dim',ok?'Earned':fmt(x.now)+' of '+fmt(x.goal)))}));
+ list('#sw',d.accent||'orange',()=>Object.entries(AC).map(([k,v])=>{const b=btn('',()=>act({do:'accent',name:k}),'',k[0].toUpperCase()+k.slice(1));b.style.background=v;b.setAttribute('aria-pressed',k===(d.accent||'orange'));return b}));if(document.activeElement!==$('#brk'))$('#brk').value=d.break||0;
  const ph=d.phone;$('#ph-off').hidden=ph.on;$('#ph-on').hidden=$('#ph-kinds').hidden=!ph.on;$('#topic').textContent=ph.topic;
  list('#qr',S.qr||0,()=>{if(!S.qr)return[];const t=document.createElement('div');t.innerHTML='<svg viewBox="-4 -4 37 37" role="img" aria-label="QR code for your alert page" shape-rendering="crispEdges"><path/></svg>';t.querySelector('path').setAttribute('d',S.qr.flatMap((r,y)=>[...r].map((c,x)=>c==='1'?`M${x} ${y}h1v1h-1z`:'')).join(''));return[t.firstChild]});
  document.querySelectorAll('[data-k]').forEach(c=>c.checked=!ph.skip?.[c.dataset.k]);
  $('#boot').hidden=!S.installed;$('#boot').textContent=S.startup?'Stop opening with Windows':'Open when Windows starts';$('#pin').textContent=d.pin?'Stop keeping on top':'Keep on top of games';$('#ver').textContent='Version '+S.version;tick()}
-async function copy(x){try{await navigator.clipboard.writeText(x);toast('Copied '+x)}catch{toast("Couldn't copy. Type it in: "+x)}}
+async function copy(x,msg){try{await navigator.clipboard.writeText(x);toast(msg||'Copied '+x)}catch{toast(msg?"Couldn't copy it":"Couldn't copy. Type it in: "+x)}}
+const shareText=m=>`# RoGrind macro: ${m.name}\n# repeats ${m.loops}\n${m.steps}`;
+function anyCard(x){const s=el('select');s.ariaLabel='Preset for '+x.name;s.append(el('option','','Add a preset'),...Object.keys(S.list.kinds||{}).map(k=>el('option','',k)));s.onchange=()=>{if(s.selectedIndex)act({do:'preset',place:x.place,name:s.value}).then(k=>k&&toast('Added to '+x.name));s.selectedIndex=0};return gameCard(x.place,x.name,'',s,playBtn(x.place,'go'))}
 let del;function confirmDel(m){if(del===m.id){del=null;act({do:'delete',id:m.id})}else{del=m.id;toast('Press ✕ again to delete '+m.name);setTimeout(()=>del=null,3500)}}
-function edit(m){const f=$('#f-macro').elements,o=[[0,'Any game']];if(P())o.push([P(),S.cur.name]);if(m.place&&m.place!==P())o.push([m.place,(S.d.stats.names||{})[m.place]||S.list.games.find(x=>x.place===m.place)?.name||'Saved game']);
+function edit(m){const f=$('#f-macro').elements,o=[[0,'Any game']];if(P())o.push([P(),S.cur.name]);if(m.place&&m.place!==P())o.push([m.place,nm(m.place)]);
  f.place.replaceChildren(...o.map(([v,n])=>{const e=el('option','',n);e.value=v;return e}));f.id.value=m.id||'';f.name.value=m.name;f.loops.value=m.loops;f.speed.value=m.speed;f.place.value=m.place||0;f.steps.value=m.steps;$('#f-macro').hidden=false;$('#f-macro').scrollIntoView({block:'start'});f.name.focus({preventScroll:true});f.name.select()}
-function tab(n){document.querySelectorAll('aside button').forEach(b=>b.dataset.p===n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));for(const s of['home','macros','presets','stats','phone'])$('#p-'+s).hidden=s!==n;scrollTo(0,0)}
-document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>tab(b.dataset.p));
+function tab(n){document.querySelectorAll('nav button').forEach(b=>b.dataset.p===n?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));for(const s of['home','games','macros','stats','requests','settings'])$('#p-'+s).hidden=s!==n;scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.p));
 function form(id,f){$(id).onsubmit=async e=>{e.preventDefault();if(!S)return;const x=e.target;if(await f(x.elements))x.reset()}}
 form('#f-code',f=>act({do:'codeAdd',place:P(),code:f.code.value}));
-form('#f-timer',f=>act({do:'timerAdd',place:P(),name:f.name.value,minutes:(+f.h.value||0)*60+(+f.m.value||0)}));
+form('#f-timer',f=>act({do:'timerAdd',place:P(),name:f.name.value,minutes:(+f.h.value||0)*60+(+f.m.value||0),on:f.rep.checked}));
 form('#f-goal',f=>act({do:'goalAdd',place:P(),name:f.name.value,now:+f.now.value||0,target:+f.target.value||0}));
 form('#f-macro',async f=>{const ok=await act({do:'macroSave',id:f.id.value,name:f.name.value,loops:Math.floor(+f.loops.value||0),speed:+f.speed.value,place:+f.place.value,steps:f.steps.value});if(ok){$('#f-macro').hidden=true;toast('Saved');scrollTo(0,0)}return ok});
 $('#cancel').onclick=()=>$('#f-macro').hidden=true;$('#rec').onclick=()=>act({do:'record',on:!S.recording});
-$('#clicker').onclick=()=>edit({name:'Auto-clicker',loops:0,speed:1,place:P(),steps:'click\nwait 100'});$('#holder').onclick=()=>edit({name:'Hold W',loops:0,speed:1,place:P(),steps:'hold W 2000\nwait 100'});
+$('#blank').onclick=()=>edit({name:'My macro',loops:0,speed:1,place:P(),steps:'click\nwait 100'});
+$('#paste').onclick=async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{}if(!/^# RoGrind macro:/.test(t)){edit({name:'Shared macro',loops:0,speed:1,place:P(),steps:''});toast('Copy a shared macro first, or paste its steps here');return}const n=t.match(/^# RoGrind macro: *(.*)/)[1].trim().slice(0,60),l=+(t.match(/^# repeats (\d+)/m)?.[1]||0);edit({name:n||'Shared macro',loops:l,speed:1,place:P(),steps:t.split(/\r?\n/).filter(x=>!/^# (RoGrind macro:|repeats )/.test(x)).join('\n')})};
+$('#q').oninput=()=>{found=[];draw()};$('#q').onkeydown=e=>{if(e.key==='Enter')$('#rbx button').click()};$('#sort').onchange=()=>draw();$('#mg').onchange=()=>draw();$('#findmore').onclick=()=>{tab('games');$('#q').focus()};
+$('#rbx button').onclick=async e=>{if(!$('#q').value.trim())return;const b=e.currentTarget,q=$('#q').value;b.disabled=true;b.textContent='Searching…';try{const r=await(await fetch('/api/search?q='+encodeURIComponent(q),{headers:{'X-RoGrind':tok}})).json();if(r.error)toast(r.error);else{found=(r.games||[]).filter(x=>!S.list.games.some(g=>g.place===x.place));if(!found.length)toast('Nothing else found on Roblox')}await load()}catch{toast("Couldn't search. Try again")}b.disabled=false;b.textContent='Search all of Roblox'};
+form('#f-req',f=>act({do:'request',code:f.kind.value,name:f.title.value,steps:f.text.value}));$('#seereq').onclick=()=>act({do:'requests'});
+$('#brk').onchange=e=>{const v=+e.target.value;e.target.blur();act({do:'break',minutes:v}).then(k=>k&&toast(v?'Break reminder on':'Break reminder off'))};
+$('#exp').onclick=()=>{const d={...S.d,phone:{}};const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));a.download='RoGrind-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+let sure=0;$('#imp').onclick=()=>{if(Date.now()-sure<4000)$('#file').click();else{sure=Date.now();toast('This replaces what you have now. Press again to pick a file')}};
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f&&await act({do:'restore',raw:await f.text()}))toast('Backup loaded')};
 $('#agree button').onclick=()=>act({do:'agree'});$('#live button').onclick=()=>act(S.recording?{do:'record',on:false}:{do:'macroStop'});
 $('#tip button').onclick=()=>act({do:'preset',place:P()}).then(k=>k&&toast('Preset added'));
 $('#ph-off button').onclick=()=>act({do:'phoneOn'});$('#ph-test').onclick=()=>act({do:'phoneTest'}).then(k=>k&&toast('Sent. Check your phone'));$('#ph-copy').onclick=()=>copy(S.d.phone.topic);$('#ph-dis').onclick=()=>act({do:'phoneOff'});
