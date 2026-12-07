@@ -46,7 +46,7 @@ input,textarea,select{width:100%;background:#0f0f0f;border-color:var(--line)}inp
 </style></head><body>
 <div class="top"><div class="brand"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#ff7d3b"/><path d="M12 33 32 13l20 20v11L32 24 12 44z" fill="#17130f"/><path d="M22 50 32 40l10 10v5H22z" fill="#17130f"/></svg>RoGrind</div>
 <nav><button data-p="home" aria-current="page">Home</button><button data-p="games">Games</button><button data-p="macros">Macros</button><button data-p="stats">Stats</button><button data-p="requests">Requests</button><button data-p="settings">Settings</button></nav>
-<div class="lvl"><span id="lv"></span><div class="bar"><i id="lvbar"></i></div></div></div>
+<div class="lvl"><span class="dim" id="vtag"></span><span id="lv"></span><div class="bar"><i id="lvbar"></i></div></div></div>
 <div id="live" hidden><span></span><button>Stop</button></div><main>
 <div id="newver" class="card tip" style="margin:0 0 14px" hidden><div class="t"><h3></h3><p class="dim">RoGrind closes and reopens by itself. Your stuff stays saved.</p></div><button class="go">Update now</button></div>
 <div id="warn" class="card note" hidden></div>
@@ -121,7 +121,7 @@ function draw(){const d=S.d,p=P(),g=S.game,s=S.stats;
   const t=el('p','');const pf=el('span','on');pf.id='pf';t.append(pf,el('span','dim',' · '+({allowed:'Macros allowed',not_allowed:'Macros not allowed here'}[g?.macros]||'Macro rules unknown')));
   const N=(v,x)=>el('div','',null,el('b','',v),el('span','dim',x));const n=el('div','nums',null);if(l.visits){n.append(N(fmt(l.playing),'Online now'),N(fmt(l.visits),'Visits'),N(fmt(l.favs),'Favorites'));if(l.like>0)n.append(N(l.like+'%','Like it'))}
   o.push(el('div','in',null,pic(p,S.cur.name),el('div','t',null,el('h1','',S.cur.name),t,n),star(p,S.cur.name)));return o});
- document.documentElement.style.setProperty('--hot',AC[d.accent]||AC.orange);$('#lv').textContent='Level '+s.level;$('#lvbar').style.width=(s.xp-s.from)/(s.to-s.from)*100+'%';
+ document.documentElement.style.setProperty('--hot',AC[d.accent]||AC.orange);$('#lv').textContent='Level '+s.level;$('#vtag').textContent=S.version;$('#lvbar').style.width=(s.xp-s.from)/(s.to-s.from)*100+'%';
  const fv=d.favs||[];$('#findmore').textContent=fv.length?'Find more':'Find games';list('#favs',[fv,fv.map(f=>L(f.place))],()=>fv.map(f=>gameCard(f.place,f.name,'',playBtn(f.place,'go'))),'Tap the star on any game to keep it here. You also get told when it updates.');
  $('#newver').hidden=!S.newTag;if(S.newTag){$('#newver h3').textContent='RoGrind '+S.newTag.slice(1)+' is out';const b=$('#newver button');b.disabled=S.updating;b.textContent=S.updating?'Updating…':'Update now'}
  $('#warn').hidden=!S.warn;$('#warn').textContent=S.warn;$('#upd').textContent=g?.codes?.length?'Updated '+S.updated:'';

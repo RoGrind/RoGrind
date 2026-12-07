@@ -215,6 +215,7 @@ func stopRunning() bool {
 		return e == nil
 	}
 	if free() {
+		killOld() // anything left that isn't answering
 		return true
 	}
 	r, _ := http.NewRequest("POST", "http://127.0.0.1:"+port+"/quit", nil)
@@ -353,6 +354,13 @@ func setup() bool {
 			end(doInstall())
 		}
 		return true
+	}
+	if in := installedExe(); !isInstalled() && exists(in) {
+		// an old download was opened: use the installed app instead
+		stopRunning()
+		if exec.Command(in, "--updated").Start() == nil {
+			return true
+		}
 	}
 	if isInstalled() {
 		register() // keeps the version right after an update

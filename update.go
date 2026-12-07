@@ -148,21 +148,33 @@ func (a *app) update() error {
 		a.play.halt()
 		time.Sleep(200 * time.Millisecond) // let held keys go
 		if e := restart(exe); e != nil {
-			fatal("RoGrind is updated. Open it again to finish.")
+			// put the working version back
+			os.Remove(exe + ".new")
+			if os.Rename(exe, exe+".new") == nil || !exists(exe) {
+				os.Rename(exe+".old", exe)
+			}
+			os.Remove(exe + ".new")
+			fail(e)
+			fatal("The update couldn't open, so RoGrind kept your old version. Your antivirus may have blocked it.")
+			return
 		}
 		quitApp()
 	}()
 	return nil
 }
 
+func exists(p string) bool { _, e := os.Stat(p); return e == nil }
+
 func (a *app) updateLoop() {
 	if exe, e := os.Executable(); e == nil {
 		time.Sleep(3 * time.Second)
 		os.Remove(exe + ".old")
 	}
-	for {
+	for n := 1; ; n++ {
 		a.checkUpdate()
-		time.Sleep(3 * time.Hour)
-		a.refreshList()
+		time.Sleep(15 * time.Minute)
+		if n%12 == 0 {
+			a.refreshList()
+		}
 	}
 }

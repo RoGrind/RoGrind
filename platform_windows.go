@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -205,8 +206,11 @@ func showWindow(url string, pin bool) {
 	}
 	openWindow(url)
 	go func() {
-		for i := 0; i < 50; i++ {
+		for i := 1; i <= 90; i++ {
 			time.Sleep(200 * time.Millisecond)
+			if i%30 == 0 && i < 90 && ourWindow() == 0 {
+				openWindow(url) // the browser sometimes misses the first try
+			}
 			if h := ourWindow(); h != 0 {
 				topmost(h, pin)
 				brand(h)
@@ -228,7 +232,21 @@ func closeWindow() {
 	}
 }
 
-func restart(exe string) error { return exec.Command(exe, "--updated").Start() }
+// restart opens the new version and makes sure it stays open.
+func restart(exe string) error {
+	c := exec.Command(exe, "--updated")
+	if e := c.Start(); e != nil {
+		return e
+	}
+	died := make(chan struct{})
+	go func() { c.Wait(); close(died) }()
+	select {
+	case <-died:
+		return errors.New("The new version closed right away")
+	case <-time.After(2 * time.Second):
+		return nil
+	}
+}
 
 func toggleWindow(url string, pin bool) {
 	if h := ourWindow(); h != 0 {
