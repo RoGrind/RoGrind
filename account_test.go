@@ -13,7 +13,7 @@ import (
 
 func TestAccounts(t *testing.T) {
 	var save *cloudSave
-	dead, refreshes := false, 0
+	dead, checked, refreshes := false, false, 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var b map[string]any
 		json.NewDecoder(r.Body).Decode(&b)
@@ -23,13 +23,22 @@ func TestAccounts(t *testing.T) {
 		}
 		switch r.Method + r.URL.Path {
 		case "POST/functions/v1/account":
-			if b["username"] == "taken" {
+			switch {
+			case b["action"] == "start":
+				fmt.Fprint(w, `{"claim":"c1","phrase":"grind apple","name":"Carter","id":77}`)
+			case b["claim"] != "c1" || b["action"] == "finish" && !checked:
 				w.WriteHeader(400)
-				fmt.Fprint(w, `{"error":"That username is taken"}`)
-				return
+				fmt.Fprint(w, `{"error":"Check your bio first"}`)
+			default:
+				checked = true
+				fmt.Fprint(w, `{}`)
 			}
-			fmt.Fprint(w, `{"recovery":"AAAAA-BBBBB"}`)
+		case "POST/v1/usernames/users":
+			fmt.Fprint(w, `{"data":[{"id":77,"name":"Carter"}]}`)
 		case "POST/auth/v1/token":
+			if b["email"] != nil && b["email"] != "rbx_77@players.rogrind.invalid" {
+				t.Error("wrong email", b["email"])
+			}
 			if b["password"] == "wrong" || dead {
 				w.WriteHeader(400)
 				return
@@ -62,23 +71,29 @@ func TestAccounts(t *testing.T) {
 	if os.Getenv("ROGRIND_LIVE") != "" {
 		t.Skip()
 	}
-	cloudURL = srv.URL
+	cloudURL, usersURL = srv.URL, srv.URL
 	a, b := testApp(t), testApp(t)
-	if e := a.signUp("taken", "longpassword"); e == nil || e.Error() != "That username is taken" {
-		t.Fatal(e)
-	}
 	if e := a.signIn("carter", "wrong"); e == nil || a.me.UID != "" {
 		t.Fatal("bad password worked")
 	}
 	a.d.Phone = Phone{On: true, Topic: "secret-topic"}
 	a.do(request{Do: "timerAdd", Name: "PC one", Minutes: 5})
-	if e := a.signUp("carter", "longpassword"); e != nil || a.me.recovery == "" || !a.me.Verified || a.me.Username != "Carter" {
+	if e := a.claimStart("carter"); e != nil || a.me.link.Phrase != "grind apple" {
+		t.Fatal(e)
+	}
+	if a.claimFinish("longpassword") == nil || a.me.UID != "" {
+		t.Fatal("skipped the bio check")
+	}
+	if e := a.claimCheck(); e != nil || !a.me.link.Proven {
+		t.Fatal(e)
+	}
+	if e := a.claimFinish("longpassword"); e != nil || a.me.link.Claim != "" || !a.me.Verified || a.me.Username != "Carter" {
 		t.Fatal(e, a.accountView())
 	}
 	if !strings.Contains(save.Data, "PC one") || strings.Contains(save.Data, "secret-topic") || strings.Contains(save.Data, "longpassword") {
 		t.Fatal(save.Data)
 	}
-	if f, _ := os.ReadFile(a.accountFile()); strings.Contains(string(f), "longpassword") || strings.Contains(string(f), "AAAAA") {
+	if f, _ := os.ReadFile(a.accountFile()); strings.Contains(string(f), "longpassword") {
 		t.Fatal("saved a secret")
 	}
 	b.do(request{Do: "timerAdd", Name: "PC two", Minutes: 5})
@@ -107,87 +122,91 @@ func TestAccounts(t *testing.T) {
 	}
 }
 
-// TestLiveAccounts runs against the real service with a throwaway account. Only runs when asked.
+// TestLiveAccounts runs against the real service. ROGRIND_LIVE is a claim made ahead of time for
+// Roblox's own account, whose message is words already in its bio. It deletes the account after.
 func TestLiveAccounts(t *testing.T) {
-	if os.Getenv("ROGRIND_LIVE") == "" {
+	claim := os.Getenv("ROGRIND_LIVE")
+	if claim == "" {
 		t.Skip()
 	}
-	name, pass := "t_"+newID(), "pw-"+newID()+newID()
-	name = name[:18]
+	pass := "pw-" + newID() + newID()
 	a := testApp(t)
 	a.do(request{Do: "timerAdd", Name: "live", Minutes: 5})
-	if e := a.signUp(name, "short"); e == nil {
+	if e := a.claimStart("no such name!"); e == nil {
+		t.Error("took a bad name")
+	}
+	if e := a.claimStart("builderman"); e != nil || a.me.link.ID != 156 || len(strings.Fields(a.me.link.Phrase)) != 7 {
+		t.Fatal("start: ", e, a.me.link)
+	}
+	if e := a.claimCheck(); e == nil || !strings.Contains(e.Error(), "isn't in your bio") {
+		t.Error("SECURITY: check: ", e)
+	}
+	if e := a.claimFinish(pass); e == nil {
+		t.Fatal("SECURITY: made an account without proof")
+	}
+	for _, act := range []string{"signup", "reset"} {
+		if _, e := cloud("POST", "/functions/v1/account", "", map[string]string{"action": act, "username": "abc_" + newID()[:8], "password": pass}, nil); e == nil {
+			t.Error("SECURITY: old way still works: ", act)
+		}
+	}
+	a.me.link = linkTry{Claim: claim, ID: 1, Name: "Roblox"}
+	if e := a.claimFinish(pass); e == nil {
+		t.Fatal("SECURITY: finished before checking")
+	}
+	if e := a.claimCheck(); e != nil {
+		t.Fatal("check: ", e)
+	}
+	if e := a.claimFinish("short"); e == nil {
 		t.Error("took a short password")
 	}
-	if e := a.signUp("admin", pass); e == nil {
-		t.Error("took a reserved name")
-	}
-	if e := a.signUp(name, pass); e != nil {
-		t.Fatal("sign up: ", e)
+	if e := a.claimFinish(pass); e != nil {
+		t.Fatal("finish: ", e)
 	}
 	defer func() {
-		if e := a.deleteAccount(name); e != nil {
-			t.Error("CLEANUP FAILED for ", name, ": ", e)
-		} else if a.signIn(name, pass+"2") == nil {
+		if e := a.deleteAccount("roblox"); e != nil {
+			t.Error("CLEANUP FAILED: ", e)
+		} else if a.signIn("Roblox", pass) == nil {
 			t.Error("deleted account still works")
 		}
 	}()
-	code := a.me.recovery
-	if a.me.msg != "" || a.me.Rev != 1 || a.me.conflict || a.me.Username != name {
-		t.Fatal("save: ", a.me.msg, a.me.Rev, a.me.Username)
+	if a.me.msg != "" || a.me.Rev != 1 || a.me.conflict || a.me.Username != "Roblox" || !a.me.Verified || a.me.Owner {
+		t.Fatal("save: ", a.me.msg, a.accountView())
 	}
-	if e := testApp(t).signUp(strings.ToUpper(name), pass); e == nil {
-		t.Error("name taken twice")
+	b := testApp(t)
+	b.me.link = linkTry{Claim: claim, ID: 1, Name: "Roblox"}
+	if b.claimFinish("hijack-"+pass) == nil {
+		t.Error("SECURITY: used a claim twice")
 	}
-	// nobody can verify themselves, read secrets, or get in without signing in
-	for _, x := range []struct{ m, p, tok string }{
-		{"PATCH", "/rest/v1/profiles?id=eq." + a.me.UID, a.me.access}, {"GET", "/rest/v1/recovery?select=*", a.me.access}, {"GET", "/rest/v1/limits?select=*", a.me.access},
-		{"GET", "/rest/v1/profiles?select=*", ""}, {"GET", "/rest/v1/saves?select=*", ""}, {"POST", "/rest/v1/rpc/end_sessions", a.me.access}, {"POST", "/rest/v1/rpc/hit_limit", a.me.access}} {
-		body := any(map[string]any{"verified": true})
-		if strings.Contains(x.p, "end_sessions") {
-			body = map[string]any{"who": a.me.UID}
-		} else if strings.Contains(x.p, "hit_limit") {
-			body = map[string]any{"k": "x", "most": 1}
-		}
-		if x.m == "GET" {
-			body = nil
-		}
-		if c, e := cloud(x.m, x.p, x.tok, body, nil); e == nil {
+	if b.signIn("Roblox", "nope-"+pass) == nil {
+		t.Error("SECURITY: wrong password worked")
+	}
+	for _, x := range []struct {
+		m, p, tok string
+		body      any
+	}{
+		{"PATCH", "/rest/v1/profiles?id=eq." + a.me.UID, a.me.access, map[string]any{"verified": true}},
+		{"PATCH", "/rest/v1/profiles?id=eq." + a.me.UID, a.me.access, map[string]any{"owner": true}},
+		{"PATCH", "/rest/v1/profiles?id=eq." + a.me.UID, a.me.access, map[string]any{"roblox_id": 2}},
+		{"PATCH", "/rest/v1/profiles?id=eq." + a.me.UID, a.me.access, map[string]any{"username": "x_x"}},
+		{"GET", "/rest/v1/claims?select=*", a.me.access, nil}, {"GET", "/rest/v1/claims?select=*", "", nil}, {"GET", "/rest/v1/recovery?select=*", a.me.access, nil},
+		{"GET", "/rest/v1/links?select=*", a.me.access, nil}, {"GET", "/rest/v1/limits?select=*", a.me.access, nil}, {"GET", "/rest/v1/profiles?select=*", "", nil}, {"GET", "/rest/v1/saves?select=*", "", nil},
+		{"POST", "/rest/v1/rpc/end_sessions", a.me.access, map[string]any{"who": a.me.UID}}, {"POST", "/rest/v1/rpc/hit_limit", a.me.access, map[string]any{"k": "x", "most": 1}},
+	} {
+		if c, e := cloud(x.m, x.p, x.tok, x.body, nil); e == nil {
 			t.Error("SECURITY: allowed ", x.m, x.p, c)
 		}
 	}
-	var all []cloudSave
-	if _, e := cloud("GET", "/rest/v1/saves?select=rev", a.me.access, nil, &all); e != nil || len(all) != 1 {
-		t.Error("SECURITY: saw other saves", e, len(all))
-	}
-	b := testApp(t)
-	if e := b.signIn(strings.ToUpper(name), pass); e != nil || !b.me.conflict {
+	if e := b.signIn("roblox", pass); e != nil || !b.me.conflict {
 		t.Fatal("second PC: ", e)
 	}
 	if e := b.pull(); e != nil || len(b.d.Timers) != 1 {
 		t.Fatal("pull: ", e)
 	}
-	if l, e := a.players(name); e != nil || len(l) != 1 {
+	if l, e := a.players("robl"); e != nil || len(l) != 1 {
 		t.Error("find: ", e, l)
 	}
 	if e := a.setVisible(false); e != nil {
 		t.Error(e)
-	}
-	if e := b.resetPassword(name, "AAAAA-AAAAA-AAAAA-AAAAA", pass+"2"); e == nil {
-		t.Error("SECURITY: wrong recovery code worked")
-	}
-	if e := b.resetPassword(name, code, pass+"2"); e != nil || b.me.recovery == code {
-		t.Fatal("reset: ", e)
-	}
-	a.me.expires = time.Now()
-	if a.sync(false); a.me.UID != "" {
-		t.Error("SECURITY: old sign-in lived through a reset")
-	}
-	if a.signIn(name, pass) == nil {
-		t.Error("SECURITY: old password still works")
-	}
-	if e := a.signIn(name, pass+"2"); e != nil {
-		t.Fatal("new password: ", e)
 	}
 }
 
