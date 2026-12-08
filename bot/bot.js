@@ -30,8 +30,8 @@ export const ROLES = [
   ['member', '👤 Member', 0, false, 0n], ['p_up', '📢 Updates', 0, false, 0n], ['p_gw', '🎁 Giveaways', 0, false, 0n], ['p_mac', '🆕 New macros', 0, false, 0n]];
 // who: all = everyone, in = members, staff. ro = read only
 export const LAYOUT = [
-  ['c_start', '📌 START HERE', 'all', [['welcome', '👋・welcome', 1], ['rules', '📜・rules', 1], ['updates', '📢・updates', 1], ['roles', '🔔・pick-roles', 1], ['link', '🔗・link-account', 1]]],
-  ['c_chat', '💬 HANG OUT', 'in', [['general', '💬・general'], ['show', '📸・showcase'], ['gw', '🎁・giveaways', 1], ['polls', '📊・polls', 1], ['bot', '🤖・bot-commands']]],
+  ['c_start', '📌 START HERE', 'all', [['welcome', '👋・welcome', 1], ['rules', '📜・rules', 1], ['updates', '📢・updates', 1], ['roles', '🔔・pick-roles', 1], ['link', '🔗・link-account', 1], ['gw', '🎁・giveaways', 1], ['polls', '📊・polls', 1]]],
+  ['c_chat', '💬 HANG OUT', 'in', [['general', '💬・general'], ['show', '📸・showcase'], ['bot', '🤖・bot-commands']]],
   ['c_mac', '⚡ MACROS', 'in', [['newmac', '🆕・new-macros', 1], ['machelp', '🧠・macro-help'], ['board', '🏆・leaderboard', 1]]],
   ['c_help', '🛠️ HELP', 'in', [['support', '🎫・support', 1], ['bugs', '🐛・bugs', 1], ['ideas', '💡・ideas', 1]]],
   ['c_voice', '🔊 VOICE', 'in', [['v1', '🎧・Hangout', 0, 2], ['v2', '🎮・Grinding 1', 0, 2], ['v3', '🎮・Grinding 2', 0, 2], ['afk', '😴・AFK', 0, 2]]],
@@ -623,6 +623,13 @@ export async function tick(c) {
   if (done !== ver) { await boot(c); await c.set('boot', ver); }
   c.g = await c.get('guild'); if (!c.g?.ids?.general) return;
   const s = await c.get('tick') || {}, ok = async (what, fn) => { try { await fn(); } catch (e) { await c.set('error', { at: new Date().toISOString(), e: what + ': ' + String(e.message).slice(0, 400) }); } };
+  // put channels where the list above says, once each time it changes. They keep who can see them.
+  await ok('order', async () => {
+    if (s.order === 1) return;
+    const [k, , , list] = LAYOUT[0];
+    await c.api('PATCH', `/guilds/${c.g.id}/channels`, list.map(([x], position) => ({ id: ch(c, x), position, parent_id: ch(c, k), lock_permissions: false })));
+    s.order = 1;
+  });
   await ok('macros', async () => {
     const l = await c.rpc('bot_macros', { q: '', after: s.macro || 0 });
     for (const m of l.sort((a, b) => a.id - b.id)) { s.macro = m.id; await c.set('tick', s); const r = ch(c, 'p_mac'); await c.api('POST', `/channels/${ch(c, 'newmac')}/messages`, card('🆕 ' + m.name, `${m.about ? esc(m.about) + '\n\n' : ''}🎮 ${esc(m.game)}\n👤 ${esc(m.author)}`, { thumb: await gameIcon(c, m.place), foot: `Macro #${m.id}. Get it in RoGrind, under Macros`, content: `<@&${r}>`, mentions: { roles: [r] } })); }
