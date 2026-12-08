@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"regexp"
 	"time"
 )
 
@@ -19,6 +20,45 @@ type boardRow struct {
 	player2
 	Val  int64 `json:"val"`
 	Rank int   `json:"rank"`
+}
+
+// dlink is the connection to the RoGrind Discord server.
+type dlink struct {
+	Invite string `json:"invite"`
+	Name   string `json:"name"` // your Discord name, once it's connected
+	Code   string `json:"code"` // what to type in Discord
+	till   time.Time
+}
+
+var inviteRe = regexp.MustCompile(`^https://discord\.gg/[\w-]{2,32}$`)
+
+func (a *app) discordInfo() error {
+	a.mu.Lock()
+	uid := a.me.UID
+	a.mu.Unlock()
+	var r dlink
+	var e error
+	if uid != "" {
+		e = a.rpc("discord_info", map[string]any{}, &r)
+	} else {
+		_, e = cloud("POST", "/rest/v1/rpc/discord_info", "", map[string]any{}, &r)
+	}
+	if e != nil {
+		return e
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.me.UID != uid {
+		return nil
+	}
+	if !inviteRe.MatchString(r.Invite) {
+		r.Invite = ""
+	}
+	if r.Name == "" && time.Now().Before(a.dlink.till) {
+		r.Code, r.till = a.dlink.Code, a.dlink.till
+	}
+	a.dlink = r
+	return nil
 }
 
 type quest struct {
@@ -178,6 +218,31 @@ func (a *app) socialAction(q request) (bool, error) {
 			return true, e
 		}
 		return true, a.syncFriends()
+	case "dcCode":
+		var r dlink
+		if e := a.rpc("discord_code", map[string]any{}, &r); e != nil {
+			return true, e
+		}
+		a.mu.Lock()
+		a.dlink.Code, a.dlink.till = r.Code, time.Now().Add(10*time.Minute)
+		a.mu.Unlock()
+		return true, nil
+	case "dcCheck":
+		return true, a.discordInfo()
+	case "dcUnlink":
+		if e := a.rpc("discord_unlink", map[string]any{}, nil); e != nil {
+			return true, e
+		}
+		return true, a.discordInfo()
+	case "dcJoin":
+		a.mu.Lock()
+		u := a.dlink.Invite
+		a.mu.Unlock()
+		if u == "" {
+			return true, errors.New("The Discord server isn't open yet")
+		}
+		openLink(u)
+		return true, nil
 	case "claim":
 		return true, a.claimQuest(q.ID)
 	}
@@ -189,6 +254,7 @@ func (a *app) socialLoop() {
 	for n := 0; ; n++ {
 		a.syncFriends()
 		a.syncQuests()
+		a.discordInfo()
 		time.Sleep(time.Minute)
 	}
 }

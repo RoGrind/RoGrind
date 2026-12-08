@@ -284,7 +284,7 @@ func (a *app) signInID(id int64, name, pass string) error {
 	}
 	a.linkRoblox(name)
 	go func() { a.loadMarket(); a.checkIn() }()
-	go func() { a.syncFriends(); a.syncQuests() }()
+	go func() { a.syncFriends(); a.syncQuests(); a.discordInfo() }()
 	a.syncNow(false) // the sign-in worked either way; problems show in settings
 	return nil
 }
@@ -294,7 +294,7 @@ func (a *app) signOut() {
 	tok := a.me.access
 	a.me = session{gen: a.me.gen + 1}
 	a.mk.Owned, a.mk.Look, a.mk.Coins = nil, Look{}, 0
-	a.soc = social{}
+	a.soc, a.dlink = social{}, dlink{Invite: a.dlink.Invite}
 	os.Remove(a.accountFile())
 	a.mu.Unlock()
 	if tok != "" {
