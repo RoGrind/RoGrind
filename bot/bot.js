@@ -561,12 +561,10 @@ export async function cSetup(c) {
     await keep();
 
     await step('Adding emojis and the logo…');
-    const b64 = async u => { const r = await c.f(u); if (!r.ok) throw new Error('image ' + r.status); const a = new Uint8Array(await r.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return 'data:image/png;base64,' + btoa(s); };
     const have = await c.api('GET', `/guilds/${gid}/emojis`);
-    for (const n of Object.keys(EMOJI)) await tryIt('Emoji ' + n, async () => { const e = have.find(x => x.name === n) || await c.api('POST', `/guilds/${gid}/emojis`, { name: n, image: await b64(RAW + 'emoji/' + n + '.png'), roles: [] }); c.g.emoji[n] = e.id; });
+    for (const n of Object.keys(EMOJI)) await tryIt('Emoji ' + n, async () => { const e = have.find(x => x.name === n) || await c.api('POST', `/guilds/${gid}/emojis`, { name: n, image: await b64(c, RAW + 'emoji/' + n + '.png'), roles: [] }); c.g.emoji[n] = e.id; });
     await keep();
-    await tryIt('Server settings', async () => c.api('PATCH', '/guilds/' + gid, { name: 'RoGrind', icon: await b64(RAW + 'logo.png'), verification_level: 2, default_message_notifications: 1, explicit_content_filter: 2, afk_channel_id: c.g.ids.afk, afk_timeout: 900, system_channel_id: null }));
-    await tryIt('Bot picture', async () => { if (!old) await c.api('PATCH', '/users/@me', { avatar: await b64(RAW + 'logo.png') }); });
+    await tryIt('Server settings', async () => c.api('PATCH', '/guilds/' + gid, { name: 'RoGrind', icon: await b64(c, RAW + 'logo.png'), verification_level: 2, default_message_notifications: 1, explicit_content_filter: 2, afk_channel_id: c.g.ids.afk, afk_timeout: 900, system_channel_id: null }));
 
     await step('Turning on AutoMod…');
     const auto = await c.api('GET', `/guilds/${gid}/auto-moderation/rules`).catch(() => []), stop = [{ type: 1, metadata: { custom_message: 'That isn\'t allowed here.' } }, { type: 2, metadata: { channel_id: c.g.ids.modlog } }], skip = { exempt_roles: [c.g.ids.owner, c.g.ids.mod] };
@@ -602,6 +600,8 @@ async function liveBoard(c) {
   c.g.posts.board = (await c.api('POST', `/channels/${ch(c, 'board')}/messages`, m)).id; await c.set('guild', c.g);
 }
 
+const b64 = async (c, u) => { const r = await c.f(u); if (!r.ok) throw new Error('image ' + r.status); const a = new Uint8Array(await r.arrayBuffer()); let s = ''; for (const x of a) s += String.fromCharCode(x); return 'data:image/png;base64,' + btoa(s); };
+
 // ---- every 5 minutes ----
 
 export async function boot(c) {
@@ -610,6 +610,12 @@ export async function boot(c) {
   await c.set('app_owner', me.team ? me.team.owner_user_id : me.owner.id);
   await c.api('PUT', `/applications/${c.env.app}/commands`, commandList());
   await c.api('PATCH', '/applications/@me', { interactions_endpoint_url: c.env.url + '/functions/v1/discord', description: 'The RoGrind bot. Connect your account, get codes, find macros and more.\n' + SITE });
+  if (await c.get('icon') !== 1) {
+    const logo = await b64(c, RAW + 'logo.png');
+    await c.api('PATCH', '/applications/@me', { icon: logo });
+    await c.api('PATCH', '/users/@me', { avatar: logo });
+    await c.set('icon', 1);
+  }
 }
 
 export async function tick(c) {
