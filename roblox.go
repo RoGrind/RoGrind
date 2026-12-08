@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -17,67 +18,139 @@ import (
 
 // RoGrind finds the current game from Roblox's own log files. It only keeps
 // the place ID and ignores everything else in the log.
-var joinRe = regexp.MustCompile(`! Joining game '[^']*' place (\d+)`)
+var (
+	joinRe  = regexp.MustCompile(`(?i)joining game '[^']*' place (\d{3,19})`)
+	loadRe  = regexp.MustCompile(`(?i)game_?join_?loadtime.*?placeid:\s*(\d{3,19})`)
+	stampRe = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z`)
+	leaves  = [][]byte{[]byte("Time to disconnect replication data"), []byte("leaveUGCGameInternal"), []byte("handleGameWillClose")}
+)
+
+// oneLog follows a single log file. Roblox can have several open at once.
+type oneLog struct {
+	off   int64
+	rest  []byte
+	place int64
+	at    time.Time // when the last join or leave happened
+	last  time.Time // the newest time seen in the log
+}
 
 type logWatcher struct {
-	dir, file string
-	off       int64
-	rest      []byte
-	place     int64
+	dirs []string
+	logs map[string]*oneLog
+	// for the detection report
+	files  int
+	newest time.Time
+	joins  int
 }
 
-func (w *logWatcher) line(b []byte) {
-	if m := joinRe.FindSubmatch(b); m != nil {
-		w.place, _ = strconv.ParseInt(string(m[1]), 10, 64)
-	} else if bytes.Contains(b, []byte("[FLog::Network] Time to disconnect replication data")) ||
-		bytes.Contains(b, []byte("leaveUGCGameInternal")) {
-		w.place = 0
-	}
+// logDirs lists the places Roblox keeps its logs: the normal app and the Microsoft Store one.
+func logDirs(local string) []string {
+	d := []string{filepath.Join(local, "Roblox", "logs")}
+	store, _ := filepath.Glob(filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_*", "LocalState", "logs"))
+	return append(d, store...)
 }
 
-func (w *logWatcher) poll() int64 {
-	names, _ := filepath.Glob(filepath.Join(w.dir, "*Player*.log"))
-	var newest string
-	var when time.Time
-	for _, n := range names {
-		if st, e := os.Stat(n); e == nil && st.ModTime().After(when) {
-			newest, when = n, st.ModTime()
+func (w *logWatcher) line(l *oneLog, b []byte) {
+	if m := stampRe.Find(b); m != nil {
+		if t, e := time.Parse(time.RFC3339Nano, string(m)); e == nil {
+			l.last = t
 		}
 	}
-	if newest == "" {
-		return 0
+	m := joinRe.FindSubmatch(b)
+	if m == nil && bytes.Contains(bytes.ToLower(b), []byte("loadtime")) {
+		m = loadRe.FindSubmatch(b)
 	}
-	if newest != w.file {
-		w.file, w.off, w.rest, w.place = newest, 0, nil, 0
+	if m != nil {
+		l.place, _ = strconv.ParseInt(string(m[1]), 10, 64)
+		l.at = l.last
+		w.joins++
+		return
 	}
-	f, e := os.Open(newest)
+	for _, x := range leaves {
+		if bytes.Contains(b, x) {
+			l.place, l.at = 0, l.last
+		}
+	}
+}
+
+func (w *logWatcher) read(name string, l *oneLog) {
+	f, e := os.Open(name)
 	if e != nil {
-		return w.place
+		return
 	}
 	defer f.Close()
-	if st, e := f.Stat(); e == nil && st.Size() < w.off {
-		w.off, w.rest = 0, nil
+	if st, e := f.Stat(); e == nil && st.Size() < l.off {
+		*l = oneLog{}
 	}
 	buf := make([]byte, 256<<10)
 	for {
-		n, e := f.ReadAt(buf, w.off)
-		w.off += int64(n)
-		w.rest = append(w.rest, buf[:n]...)
+		n, e := f.ReadAt(buf, l.off)
+		l.off += int64(n)
+		l.rest = append(l.rest, buf[:n]...)
 		for {
-			i := bytes.IndexByte(w.rest, '\n')
+			i := bytes.IndexByte(l.rest, '\n')
 			if i < 0 {
 				break
 			}
-			w.line(w.rest[:i])
-			w.rest = w.rest[i+1:]
+			w.line(l, l.rest[:i])
+			l.rest = l.rest[i+1:]
 		}
-		if len(w.rest) > 1<<20 {
-			w.rest = nil
+		if len(l.rest) > 1<<20 {
+			l.rest = nil
 		}
 		if e != nil || n == 0 {
-			return w.place
+			return
 		}
 	}
+}
+
+// poll returns the place being played. It reads every recent log, because Windows can be slow to
+// update file times, so the newest-looking log isn't always the one in use.
+func (w *logWatcher) poll() int64 {
+	if w.logs == nil {
+		w.logs = map[string]*oneLog{}
+	}
+	type file struct {
+		name string
+		t    time.Time
+	}
+	var all []file
+	for _, d := range w.dirs {
+		names, _ := filepath.Glob(filepath.Join(d, "*.log"))
+		for _, n := range names {
+			b := strings.ToLower(filepath.Base(n))
+			if strings.Contains(b, "studio") || strings.Contains(b, "installer") {
+				continue
+			}
+			if st, e := os.Stat(n); e == nil && time.Since(st.ModTime()) < 36*time.Hour {
+				all = append(all, file{n, st.ModTime()})
+			}
+		}
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].t.After(all[j].t) })
+	if len(all) > 8 {
+		all = all[:8]
+	}
+	w.files = len(all)
+	keep := map[string]*oneLog{}
+	var place int64
+	var at time.Time
+	for i, f := range all {
+		l := w.logs[f.name]
+		if l == nil {
+			l = &oneLog{last: f.t.UTC()}
+		}
+		keep[f.name] = l
+		w.read(f.name, l)
+		if i == 0 {
+			w.newest = f.t
+		}
+		if !l.at.IsZero() && l.at.After(at) {
+			place, at = l.place, l.at
+		}
+	}
+	w.logs = keep
+	return place
 }
 
 var web = &http.Client{Timeout: 10 * time.Second}

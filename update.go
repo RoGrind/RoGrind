@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -165,6 +166,26 @@ func (a *app) update() error {
 
 func exists(p string) bool { _, e := os.Stat(p); return e == nil }
 
+// autoUpdate installs a new version right after RoGrind opens. It only tries each version
+// once an hour, so a bad update can't make it restart forever.
+func (a *app) autoUpdate() {
+	a.mu.Lock()
+	tag, off := a.newTag, a.d.NoAuto
+	a.mu.Unlock()
+	if n, _ := a.play.status(); tag == "" || off || n != "" || a.rec.active() {
+		return
+	}
+	f := filepath.Join(filepath.Dir(a.path), "tried.txt")
+	if b, e := os.ReadFile(f); e == nil && string(b) == tag {
+		if st, e := os.Stat(f); e == nil && time.Since(st.ModTime()) < time.Hour {
+			return
+		}
+	}
+	if os.WriteFile(f, []byte(tag), 0o600) == nil {
+		a.update()
+	}
+}
+
 func (a *app) updateLoop() {
 	if exe, e := os.Executable(); e == nil {
 		time.Sleep(3 * time.Second)
@@ -172,6 +193,9 @@ func (a *app) updateLoop() {
 	}
 	for n := 1; ; n++ {
 		a.checkUpdate()
+		if n == 1 {
+			a.autoUpdate()
+		}
 		time.Sleep(15 * time.Minute)
 		if n%12 == 0 {
 			a.refreshList()

@@ -87,26 +87,43 @@ func winPid(h uintptr) uint32 {
 	return pid
 }
 
-func exeName(pid uint32) string {
-	h, _, _ := pOpenProc.Call(0x1000, 0, uintptr(pid))
-	if h == 0 {
-		return ""
-	}
-	defer pCloseHandle.Call(h)
-	var buf [1024]uint16
-	n := uint32(len(buf))
-	if ok, _, _ := pImageName.Call(h, 0, uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&n))); ok == 0 {
-		return ""
-	}
-	return strings.ToLower(filepath.Base(syscall.UTF16ToString(buf[:n])))
+func exeName(pid uint32) string { return processes()[pid] }
+
+// isRoblox knows the Roblox player by its program name.
+func isRoblox(name string) bool {
+	return name == "robloxplayerbeta.exe" || name == "windows10universal.exe" || name == "roblox.exe"
 }
 
-const robloxExe = "robloxplayerbeta.exe"
+var (
+	procMu   sync.Mutex
+	procAt   time.Time
+	procList map[uint32]string
+)
+
+// processes lists running programs without having to open any of them.
+func processes() map[uint32]string {
+	procMu.Lock()
+	defer procMu.Unlock()
+	if time.Since(procAt) < time.Second && procList != nil {
+		return procList
+	}
+	out := map[uint32]string{}
+	if h, e := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0); e == nil {
+		var p syscall.ProcessEntry32
+		p.Size = uint32(unsafe.Sizeof(p))
+		for e = syscall.Process32First(h, &p); e == nil; e = syscall.Process32Next(h, &p) {
+			out[p.ProcessID] = strings.ToLower(syscall.UTF16ToString(p.ExeFile[:]))
+		}
+		syscall.CloseHandle(h)
+	}
+	procAt, procList = time.Now(), out
+	return out
+}
 
 // robloxWindow returns the window in front, if it's Roblox.
 func robloxWindow() uintptr {
 	h, _, _ := pForeground.Call()
-	if h == 0 || exeName(winPid(h)) != robloxExe {
+	if h == 0 || !isRoblox(exeName(winPid(h))) {
 		return 0
 	}
 	return h
@@ -136,12 +153,12 @@ func eachWindow(f func(h uintptr) bool) {
 }
 
 func robloxRunning() bool {
-	found := false
-	eachWindow(func(h uintptr) bool {
-		found = exeName(winPid(h)) == robloxExe
-		return !found
-	})
-	return found
+	for _, n := range processes() {
+		if isRoblox(n) {
+			return true
+		}
+	}
+	return false
 }
 
 func ourWindow() (win uintptr) {

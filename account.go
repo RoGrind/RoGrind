@@ -489,7 +489,7 @@ func (a *app) players(q string) ([]player2, error) {
 	if e != nil {
 		return nil, e
 	}
-	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner,roblox_id,last_seen,bio,deco,effect,name_style,bg,pic&visible=is.true&order=level.desc,hours.desc&limit=30"
+	path := "/rest/v1/profiles?select=id,username,banner,level,hours,streak,badges,verified,owner,roblox_id,last_seen,bio,deco,effect,name_style,bg,border,pic&visible=is.true&order=level.desc,hours.desc&limit=30"
 	if q = strings.TrimPrefix(strings.TrimSpace(q), "@"); q != "" {
 		if !regexp.MustCompile(`^\w{1,20}$`).MatchString(q) {
 			return []player2{}, nil
