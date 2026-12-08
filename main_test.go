@@ -23,10 +23,12 @@ func TestParse(t *testing.T) {
 }
 
 type fake struct {
-	mu      sync.Mutex
-	focus   bool
-	down    map[uint16]bool
-	presses int
+	mu            sync.Mutex
+	focus         bool
+	down          map[uint16]bool
+	presses       int
+	x             float64
+	dx, dy, wheel int
 }
 
 func (f *fake) Key(vk uint16, d bool) {
@@ -39,6 +41,9 @@ func (f *fake) Key(vk uint16, d bool) {
 }
 func (f *fake) held() bool                               { f.mu.Lock(); defer f.mu.Unlock(); return f.down['W'] }
 func (f *fake) Button(int, bool, bool, float64, float64) {}
+func (f *fake) Move(x, y float64)                        { f.mu.Lock(); f.x = x; f.mu.Unlock() }
+func (f *fake) Turn(dx, dy int)                          { f.mu.Lock(); f.dx += dx; f.dy += dy; f.mu.Unlock() }
+func (f *fake) Scroll(n int)                             { f.mu.Lock(); f.wheel += n; f.mu.Unlock() }
 func (f *fake) RobloxFocused() bool                      { f.mu.Lock(); defer f.mu.Unlock(); return f.focus }
 
 func wait(t *testing.T, p *player) string {
@@ -150,6 +155,77 @@ func TestRecorderRoundTrip(t *testing.T) {
 	}
 	if _, e := parseMacro(s); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestRecordMouse(t *testing.T) {
+	var r recorder
+	r.begin()
+	x, y := .5, .5
+	at := func() (float64, float64, bool) { return x, y, true }
+	nap := func() { time.Sleep((sampleMs + 5) * time.Millisecond) }
+	r.motion(5, 5, at)
+	nap()
+	x = .6
+	r.motion(50, 0, at)
+	r.add("r", true, "rdown 0.6000 0.5000")
+	nap()
+	r.motion(101, -7, at) // camera
+	r.motion(9, 0, at)    // not sampled yet, but the release must still write it
+	r.add("r", false, "rup 0.6000 0.5000")
+	nap()
+	r.motion(30, 0, at) // pointer held still by the game
+	r.scroll(-2)
+	r.add("W", true, "down W")
+	s := r.finish()
+	ops, e := parseMacro(s)
+	if e != nil || !strings.Contains(s, "move 0.6000") || strings.Count(s, "turn") != 3 || !strings.HasSuffix(s, "up W") {
+		t.Fatal(e, s)
+	}
+	f, p := &fake{focus: true, down: map[uint16]bool{}}, &player{}
+	p.start(f, "m", ops, 2, 1, time.Second, nil)
+	wait(t, p)
+	if f.dx != 280 || f.dy != -14 || f.wheel != -4 || f.x != .6 || f.held() {
+		t.Fatal(f, s)
+	}
+	// a long recording stays in time
+	ops, _ = parseMacro(strings.Repeat("turn 10 3 20\n", 50))
+	began := time.Now()
+	p.start(f, "m", ops, 1, 1, time.Second, nil)
+	wait(t, p)
+	if d := time.Since(began); d < 950*time.Millisecond || d > 1250*time.Millisecond {
+		t.Error("took", d)
+	}
+	for _, bad := range []string{"move 2 0", "move .5", "turn a b", "turn 99999 0", "scroll 0", "scroll", "turn 1 1 -5"} {
+		if _, e := parseMacro(bad); e == nil {
+			t.Error(bad)
+		}
+	}
+}
+
+func TestRecordSaves(t *testing.T) {
+	a := testApp(t)
+	if a.record(true, false) == nil {
+		t.Fatal("recorded before the warning")
+	}
+	a.d.AgreeAt = 1
+	for i := 0; i < 2; i++ {
+		if e := a.record(true, false); e != nil {
+			t.Fatal(e)
+		}
+		a.rec.add("W", true, "down W")
+		a.rec.add("W", false, "up W")
+		if e := a.record(false, false); e != nil {
+			t.Fatal(e)
+		}
+	}
+	m := a.d.Macros
+	if len(m) != 2 || m[0].Name == m[1].Name || a.d.Active != m[1].ID || m[1].Loops != 0 {
+		t.Fatal(m)
+	}
+	a.record(true, false)
+	if a.record(false, false) == nil || len(a.d.Macros) != 2 {
+		t.Fatal("saved nothing")
 	}
 }
 

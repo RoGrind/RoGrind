@@ -337,6 +337,42 @@ func (a *app) sharedMacros(place int64, q string, newest bool) ([]json.RawMessag
 	return out, e
 }
 
+// getMacro copies a posted macro to yours.
+func (a *app) getMacro(q request) error {
+	n, e := strconv.ParseInt(q.ID, 10, 64)
+	if e != nil {
+		return errors.New("That macro is gone")
+	}
+	var out *struct{ Steps string }
+	a.mu.Lock()
+	on := a.me.UID != ""
+	a.mu.Unlock()
+	if on {
+		e = a.rpc("macro_get", map[string]any{"m": n}, &out)
+	} else {
+		_, e = cloud("POST", "/rest/v1/rpc/macro_get", "", map[string]any{"m": n}, &out)
+	}
+	if e != nil {
+		return e
+	}
+	if out == nil {
+		return errors.New("That macro is gone")
+	}
+	if e := a.do(request{Do: "macroSave", Name: q.Name, Steps: out.Steps, Loops: q.Loops, Speed: 1, Place: q.Place}); e != nil {
+		return e
+	}
+	a.mu.Lock()
+	if l := len(a.d.Macros); l > 0 {
+		a.d.Active = a.d.Macros[l-1].ID
+		a.save()
+	}
+	a.mu.Unlock()
+	if on {
+		a.rpc("macro_act", map[string]any{"m": n, "act": "add"}, nil)
+	}
+	return nil
+}
+
 func (a *app) postMacro(q request) error {
 	a.mu.Lock()
 	var m *Macro
@@ -368,6 +404,8 @@ func (a *app) marketAction(q request) (bool, error) {
 	switch q.Do {
 	case "macroPost":
 		return true, a.postMacro(q)
+	case "macroGet":
+		return true, a.getMacro(q)
 	case "macroDo":
 		n, e := strconv.ParseInt(q.ID, 10, 64)
 		if e != nil {

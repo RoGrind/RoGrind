@@ -9,6 +9,9 @@ type device struct{}
 
 func (device) Key(uint16, bool)                         {}
 func (device) Button(int, bool, bool, float64, float64) {}
+func (device) Move(float64, float64)                    {}
+func (device) Turn(int, int)                            {}
+func (device) Scroll(int)                               {}
 func (device) RobloxFocused() bool                      { return true }
 func robloxRunning() bool                               { return true }
 func notify(t, s string)                                { fmt.Println("notify:", t, s) }

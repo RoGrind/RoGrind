@@ -292,21 +292,21 @@ func TestLiveAccounts(t *testing.T) {
 		return
 	}
 	got := find(a)
-	if len(got) != 1 || got[0].Steps != "click\nkey e\nwait 50" || !got[0].Mine || got[0].Author != "Roblox" {
+	if len(got) != 1 || !got[0].Mine || got[0].Author != "Roblox" {
 		t.Fatal("shared: ", got)
 	}
-	if _, e := parseMacro(got[0].Steps); e != nil {
-		t.Error(e)
+	if e := a.getMacro(request{ID: fmt.Sprint(got[0].ID), Name: "Copied", Place: 1}); e != nil || a.d.Macros[len(a.d.Macros)-1].Steps != "click\nkey e\nwait 50" {
+		t.Error("get: ", e)
 	}
 	if g := find(testApp(t)); len(g) != 1 || g[0].Mine { // signed out
 		t.Error("others can't see it: ", g)
 	}
-	for _, x := range []string{"like", "unlike", "add"} {
+	for _, x := range []string{"add"} {
 		if e := a.rpc("macro_act", map[string]any{"m": got[0].ID, "act": x}, nil); e != nil {
 			t.Error(x, e)
 		}
 	}
-	for _, x := range []string{"report", "keep"} {
+	for _, x := range []string{"report", "keep", "up", "down"} {
 		if a.rpc("macro_act", map[string]any{"m": got[0].ID, "act": x}, nil) == nil {
 			t.Error("SECURITY: ", x)
 		}

@@ -152,7 +152,6 @@ type app struct {
 	token    string
 	warn     string
 	rec      recorder
-	draft    string
 	draftN   int
 	play     player
 	icons    map[int64]string
@@ -444,26 +443,86 @@ func (a *app) hotkey(k string) {
 			e = a.startMacro(a.d.Active)
 		}
 	} else if k == "record" {
-		e = a.record(!a.rec.active())
+		on := !a.rec.active()
+		if e = a.record(on, true); e == nil && on {
+			go notify("Recording", "Play normally. Press F7 again when you're done.")
+		}
 	}
 	if e != nil {
 		go notify("RoGrind", e.Error())
 	}
 }
 
-func (a *app) record(on bool) error {
+// record starts or stops recording. When it stops, the macro is saved and set to F6, and if
+// play is on it starts repeating right away. Call it with a.mu held.
+func (a *app) record(on, play bool) error {
 	if on {
+		if a.d.AgreeAt == 0 {
+			return errors.New("Open Macros in RoGrind and read the ban warning first")
+		}
 		if n, _ := a.play.status(); n != "" {
 			return errors.New("Stop the macro first")
 		}
-		a.rec.begin()
+		if a.rec.active() {
+			return nil
+		}
+		began := a.rec.begin()
 		recordHooks(true)
+		time.AfterFunc(recMost, func() {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			if a.rec.active() && a.rec.since() == began.Unix() && a.record(false, false) == nil {
+				go notify("Recording stopped", "Recordings can be 5 minutes long. Press F6 to play it.")
+			}
+		})
 		return nil
 	}
-	if a.rec.active() {
-		recordHooks(false)
-		a.draft = a.rec.finish()
-		a.draftN++
+	if !a.rec.active() {
+		return nil
+	}
+	recordHooks(false)
+	steps := a.rec.finish()
+	if _, e := parseMacro(steps); e != nil {
+		return errors.New("Nothing was recorded. Press keys or move inside Roblox")
+	}
+	total := len(steps)
+	for _, m := range a.d.Macros {
+		total += len(m.Steps)
+	}
+	if total > 600000 {
+		return errors.New("Your macros are full. Delete one first")
+	}
+	base := "My macro"
+	if a.cur.Place != 0 {
+		base = clip(a.gameName(a.cur.Place), 40) + " macro"
+	}
+	name := base
+	for n := 2; ; n++ {
+		used := false
+		for _, m := range a.d.Macros {
+			used = used || m.Name == name
+		}
+		if !used {
+			break
+		}
+		name = fmt.Sprintf("%s %d", base, n)
+	}
+	m := Macro{newID(), a.cur.Place, name, 0, 1, steps}
+	a.d.Macros = append(a.d.Macros, m)
+	a.d.Active = m.ID
+	a.draftN++
+	a.save()
+	if play {
+		time.AfterFunc(700*time.Millisecond, func() {
+			a.mu.Lock()
+			e := a.startMacro(m.ID)
+			a.mu.Unlock()
+			if e != nil {
+				notify("Macro saved", e.Error())
+			} else {
+				notify("Macro saved and repeating", "Press F6 to stop or start it.")
+			}
+		})
 	}
 	return nil
 }
@@ -664,14 +723,17 @@ func (a *app) do(q request) error {
 	case "macroActive":
 		a.d.Active = q.ID
 	case "macroPlay":
-		return a.startMacro(q.ID)
+		if e := a.startMacro(q.ID); e != nil {
+			return e
+		}
+		a.d.Active = q.ID
 	case "macroStop":
 		a.play.halt()
 		return nil
 	case "agree":
 		a.d.AgreeAt = now
 	case "record":
-		return a.record(q.On)
+		return a.record(q.On, false)
 	case "open":
 		if q.Place <= 0 {
 			return errors.New("Unknown game")
@@ -779,7 +841,7 @@ func (a *app) state() map[string]any {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
-		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
+		"playing": name, "playMsg": msg, "recording": a.rec.active(), "recAt": a.rec.since(), "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
 		"list": a.list, "icons": a.icons, "seen": a.seen, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {

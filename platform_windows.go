@@ -37,6 +37,9 @@ var (
 	pToScreen      = user32.NewProc("ClientToScreen")
 	pToClient      = user32.NewProc("ScreenToClient")
 	pSetCursor     = user32.NewProc("SetCursorPos")
+	pCursorPos     = user32.NewProc("GetCursorPos")
+	pRawReg        = user32.NewProc("RegisterRawInputDevices")
+	pRawData       = user32.NewProc("GetRawInputData")
 	pGetMsg        = user32.NewProc("GetMessageW")
 	pDispatch      = user32.NewProc("DispatchMessageW")
 	pPostThread    = user32.NewProc("PostThreadMessageW")
@@ -317,6 +320,33 @@ func (device) Key(vk uint16, down bool) {
 	pSendInput.Call(1, uintptr(unsafe.Pointer(&k)), unsafe.Sizeof(k))
 }
 
+// pointTo moves the pointer to a spot in the Roblox window.
+func pointTo(h uintptr, x, y float64) {
+	var r rect
+	pClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
+	p := point{int32(x * float64(r.R)), int32(y * float64(r.B))}
+	pToScreen.Call(h, uintptr(unsafe.Pointer(&p)))
+	pSetCursor.Call(uintptr(p.X), uintptr(p.Y))
+	mouse(1, 1) // nudge so Roblox notices the cursor moved
+	mouse(1, -1)
+}
+
+func (device) Move(x, y float64) {
+	if h := robloxWindow(); h != 0 {
+		pointTo(h, x, y)
+	}
+}
+
+func (device) Turn(dx, dy int) {
+	m := mouseInput{flags: 1, dx: int32(dx), dy: int32(dy)}
+	pSendInput.Call(1, uintptr(unsafe.Pointer(&m)), unsafe.Sizeof(m))
+}
+
+func (device) Scroll(n int) {
+	m := mouseInput{flags: 0x800, data: uint32(int32(n * 120))}
+	pSendInput.Call(1, uintptr(unsafe.Pointer(&m)), unsafe.Sizeof(m))
+}
+
 func mouse(flags uint32, dx int32) {
 	m := mouseInput{flags: flags, dx: dx}
 	pSendInput.Call(1, uintptr(unsafe.Pointer(&m)), unsafe.Sizeof(m))
@@ -329,13 +359,7 @@ func (device) Button(btn int, down, at bool, x, y float64) {
 			return
 		}
 		if h != 0 {
-			var r rect
-			pClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
-			p := point{int32(x * float64(r.R)), int32(y * float64(r.B))}
-			pToScreen.Call(h, uintptr(unsafe.Pointer(&p)))
-			pSetCursor.Call(uintptr(p.X), uintptr(p.Y))
-			mouse(1, 1) // nudge so Roblox notices the cursor moved
-			mouse(1, -1)
+			pointTo(h, x, y)
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
@@ -379,14 +403,21 @@ var kbCb = syscall.NewCallback(func(code int32, wp uintptr, k *kbHook) uintptr {
 var msCb = syscall.NewCallback(func(code int32, wp uintptr, m *msHook) uintptr {
 	names := map[uintptr]string{0x201: "mdown", 0x202: "mup", 0x204: "rdown", 0x205: "rup"}
 	if code >= 0 && wp != 0x200 && m.flags&1 == 0 {
+		if wp == 0x20A && robloxWindow() != 0 {
+			wheel += int(int16(m.data >> 16))
+			theApp.rec.scroll(wheel / 120)
+			wheel %= 120
+		}
 		if n := names[wp]; n != "" {
 			if h := robloxWindow(); h != 0 {
 				p := m.pt
 				var r rect
 				pToClient.Call(h, uintptr(unsafe.Pointer(&p)))
 				pClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
-				if p.X >= 0 && p.Y >= 0 && p.X < r.R && p.Y < r.B {
-					theApp.rec.add(n[:1], strings.HasSuffix(n, "down"),
+				up := strings.HasSuffix(n, "up")
+				if up || p.X >= 0 && p.Y >= 0 && p.X < r.R && p.Y < r.B {
+					p.X, p.Y = max(0, min(p.X, r.R-1)), max(0, min(p.Y, r.B-1))
+					theApp.rec.add(n[:1], !up,
 						fmt.Sprintf("%s %.4f %.4f", n, float64(p.X)/float64(r.R), float64(p.Y)/float64(r.B)))
 				}
 			}
@@ -395,6 +426,61 @@ var msCb = syscall.NewCallback(func(code int32, wp uintptr, m *msHook) uintptr {
 	r, _, _ := pNextHook.Call(0, uintptr(code), wp, uintptr(unsafe.Pointer(m)))
 	return r
 })
+
+var wheel int
+
+// rawMouse asks Windows for how far the mouse itself moves. That's the only way to see the camera
+// turning, because Roblox holds the pointer still while you do it.
+func rawMouse(hwnd uintptr, on bool) {
+	d := struct {
+		page, usage uint16
+		flags       uint32
+		hwnd        uintptr
+	}{1, 2, 0x100, hwnd}
+	if !on {
+		d.flags, d.hwnd = 1, 0
+	}
+	pRawReg.Call(uintptr(unsafe.Pointer(&d)), 1, unsafe.Sizeof(d))
+}
+
+func rawDelta(lp uintptr) (dx, dy int, ok bool) {
+	var b struct {
+		typ, size    uint32
+		dev, wp      uintptr
+		flags, _     uint16
+		btns, rawBtn uint32
+		dx, dy       int32
+		extra        uint32
+	}
+	n := uint32(unsafe.Sizeof(b))
+	r, _, _ := pRawData.Call(lp, 0x10000003, uintptr(unsafe.Pointer(&b)), uintptr(unsafe.Pointer(&n)), 24)
+	if int32(r) <= 0 || b.typ != 0 || b.flags&1 != 0 || b.dx == 0 && b.dy == 0 {
+		return 0, 0, false
+	}
+	return int(b.dx), int(b.dy), true
+}
+
+func rawMove(lp uintptr) {
+	dx, dy, ok := rawDelta(lp)
+	if !ok {
+		return
+	}
+	h := robloxWindow()
+	if h == 0 {
+		return
+	}
+	theApp.rec.motion(dx, dy, func() (float64, float64, bool) {
+		var p point
+		var r rect
+		pCursorPos.Call(uintptr(unsafe.Pointer(&p)))
+		pToClient.Call(h, uintptr(unsafe.Pointer(&p)))
+		pClientRect.Call(h, uintptr(unsafe.Pointer(&r)))
+		if p.X < 0 || p.Y < 0 || p.X >= r.R || p.Y >= r.B {
+			return 0, 0, false
+		}
+		return float64(p.X) / float64(r.R), float64(p.Y) / float64(r.B), true
+	})
+}
 
 func post(cmd uintptr) { pPostThread.Call(uintptr(uiThread.Load()), cmd, 0, 0) }
 
@@ -527,10 +613,14 @@ func runPlatform(a *app) {
 			if k := keys[m.wp]; k != "" {
 				go a.hotkey(k)
 			}
+		case 0xFF:
+			rawMove(m.lp)
 		case cmdRecOn:
 			if kh == 0 {
 				kh, _, _ = pSetHook.Call(13, kbCb, mod, 0)
 				mh, _, _ = pSetHook.Call(14, msCb, mod, 0)
+				wheel = 0
+				rawMouse(hwnd, true)
 			}
 		case cmdRecOff:
 			if kh != 0 {
@@ -540,6 +630,7 @@ func runPlatform(a *app) {
 				pUnhook.Call(mh)
 			}
 			kh, mh = 0, 0
+			rawMouse(hwnd, false)
 		case cmdPanicOn:
 			if ok, _, _ := pRegHot.Call(0, 4, 0x4000, 0x23); ok == 0 { // End
 				a.play.halt()

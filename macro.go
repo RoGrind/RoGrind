@@ -9,19 +9,23 @@ import (
 	"time"
 )
 
-// A macro is plain text, one step per line. It can only press keys, click and
-// wait, so a shared macro can never run a program or touch files.
+// A macro is plain text, one step per line. It can only press keys, move the
+// mouse, click, scroll and wait, so a shared macro can never run a program or touch files.
 type op struct {
-	kind string // key, btn, wait
-	vk   uint16
-	btn  int // 0 left, 1 right
-	down bool
-	at   bool // use x,y (0..1 inside the Roblox window)
-	x, y float64
-	ms   int
+	kind   string // key, btn, wait, move, turn, scroll
+	vk     uint16
+	btn    int // 0 left, 1 right
+	down   bool
+	at     bool // use x,y (0..1 inside the Roblox window)
+	x, y   float64
+	ms     int
+	dx, dy int // camera turns, or dy for scrolling
 }
 
-const maxSteps = 4000
+const (
+	maxSteps = 60000
+	maxText  = 120000 // how long a macro can be, in letters
+)
 
 var keyCodes = func() map[string]uint16 {
 	m := map[string]uint16{"SPACE": 0x20, "ENTER": 0x0D, "TAB": 0x09, "SHIFT": 0x10, "CTRL": 0x11,
@@ -51,6 +55,9 @@ func keyName(vk uint16) string {
 }
 
 func parseMacro(src string) ([]op, error) {
+	if len(src) > maxText {
+		return nil, errors.New("That macro is too long")
+	}
 	var out []op
 	for i, line := range strings.Split(src, "\n") {
 		f := strings.Fields(line)
@@ -129,8 +136,57 @@ func parseMacro(src string) ([]op, error) {
 				o.down = false
 				out = append(out, o)
 			}
+		case "move", "turn":
+			if len(f) != 3 && len(f) != 4 {
+				return nil, bad("write it like: move 0.5 0.5, or turn 100 0")
+			}
+			ms := 0
+			if len(f) == 4 {
+				var e error
+				if ms, e = num(f[3]); e != nil {
+					return nil, e
+				}
+			}
+			if cmd == "move" {
+				x, e1 := strconv.ParseFloat(f[1], 64)
+				y, e2 := strconv.ParseFloat(f[2], 64)
+				if e1 != nil || e2 != nil || !(x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+					return nil, bad("mouse spots go from 0 to 1, so the middle is: move 0.5 0.5")
+				}
+				if ms > 0 {
+					out = append(out, op{kind: "wait", ms: ms})
+				}
+				out = append(out, op{kind: "move", x: x, y: y})
+				break
+			}
+			dx, e1 := strconv.Atoi(f[1])
+			dy, e2 := strconv.Atoi(f[2])
+			if e1 != nil || e2 != nil || max(dx, -dx, dy, -dy) > 9999 {
+				return nil, bad("write it like: turn 100 0")
+			}
+			// spread the turn out so the camera moves smoothly
+			if ms > 50 {
+				out = append(out, op{kind: "wait", ms: ms - 40})
+				ms = 40
+			}
+			k := max(1, ms/10)
+			for j := 0; j < k; j++ {
+				if ms > 0 {
+					out = append(out, op{kind: "wait", ms: ms*(j+1)/k - ms*j/k})
+				}
+				out = append(out, op{kind: "turn", dx: dx*(j+1)/k - dx*j/k, dy: dy*(j+1)/k - dy*j/k})
+			}
+		case "scroll":
+			n, e := 0, error(nil)
+			if len(f) == 2 {
+				n, e = strconv.Atoi(f[1])
+			}
+			if e != nil || n == 0 || n < -50 || n > 50 {
+				return nil, bad("write it like: scroll 1, or scroll -1")
+			}
+			out = append(out, op{kind: "scroll", dy: n})
 		default:
-			return nil, bad("“" + f[0] + "” isn't a step. Use click, rclick, key, hold or wait")
+			return nil, bad("“" + f[0] + "” isn't a step. Use click, rclick, key, hold, move, turn, scroll or wait")
 		}
 		if len(out) > maxSteps {
 			return nil, errors.New("That macro is too long")
@@ -145,6 +201,9 @@ func parseMacro(src string) ([]op, error) {
 type inputDev interface {
 	Key(vk uint16, down bool)
 	Button(btn int, down, at bool, x, y float64)
+	Move(x, y float64)
+	Turn(dx, dy int)
+	Scroll(n int)
 	RobloxFocused() bool
 }
 
@@ -227,8 +286,14 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 		}
 	}()
 	// rest returns a reason to stop, or "".
+	// It keeps to a timetable, so small delays don't add up over a long recording.
+	next := time.Now()
 	rest := func(dur time.Duration) string {
-		for end := time.Now().Add(dur); ; {
+		next = next.Add(dur)
+		if n := time.Now(); n.Sub(next) > 200*time.Millisecond {
+			next = n
+		}
+		for end := next; ; {
 			if stopped() {
 				return "Stopped"
 			}
@@ -244,14 +309,17 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 	}
 	for n := 0; loops == 0 || n < loops; n++ {
 		for _, o := range ops {
-			dur := 2 * time.Millisecond
+			dur := time.Duration(0)
+			if o.kind == "key" || o.kind == "btn" {
+				dur = 2 * time.Millisecond
+			}
 			if o.kind == "wait" {
 				dur = time.Duration(float64(o.ms) / speed * float64(time.Millisecond))
 			}
 			if why := rest(dur); why != "" {
 				return why
 			}
-			if o.kind != "wait" && o.down {
+			if o.down {
 				p.mu.Lock()
 				p.n++
 				p.mu.Unlock()
@@ -264,6 +332,12 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 				} else {
 					delete(keys, o.vk)
 				}
+			case "move":
+				d.Move(o.x, o.y)
+			case "turn":
+				d.Turn(o.dx, o.dy)
+			case "scroll":
+				d.Scroll(o.dy)
 			case "btn":
 				d.Button(o.btn, o.down, o.at, o.x, o.y)
 				if o.down {
@@ -284,44 +358,154 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 type recorder struct {
 	mu    sync.Mutex
 	on    bool
-	last  time.Time
+	began time.Time
+	last  time.Time // when the last line was written
 	lines []string
+	size  int
 	held  map[string]bool
+	// mouse movement that isn't written down yet
+	dx, dy int
+	x, y   float64
+	px, py float64 // the last spot written down
+	inside bool
+	seen   bool
+	sample time.Time
 }
 
-func (r *recorder) begin() {
+const (
+	recMost  = 5 * time.Minute
+	sampleMs = 40
+)
+
+func (r *recorder) begin() time.Time {
 	r.mu.Lock()
-	r.on, r.last, r.lines, r.held = true, time.Time{}, nil, map[string]bool{}
-	r.mu.Unlock()
+	defer r.mu.Unlock()
+	r.on, r.began = true, time.Now()
+	r.last, r.lines, r.size, r.held = time.Time{}, nil, 0, map[string]bool{}
+	r.dx, r.dy, r.seen, r.inside, r.sample = 0, 0, false, false, time.Time{}
+	return r.began
 }
 
 func (r *recorder) active() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.on }
+
+func (r *recorder) since() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.on {
+		return 0
+	}
+	return r.began.Unix()
+}
+
+func (r *recorder) full() bool { return r.size > maxText-4000 }
+
+// gap is how long since the last line, in milliseconds.
+func (r *recorder) gap() int64 {
+	now := time.Now()
+	defer func() { r.last = now }()
+	if r.last.IsZero() {
+		return 0
+	}
+	return now.Sub(r.last).Milliseconds()
+}
+
+func (r *recorder) write(s string) {
+	r.lines = append(r.lines, s)
+	r.size += len(s) + 1
+}
 
 // add records one press or release. id names the key or button.
 func (r *recorder) add(id string, down bool, line string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.on || r.held[id] == down || len(r.lines) >= maxSteps/2 {
+	if !r.on || r.held[id] == down || r.full() && down {
 		return
 	}
-	now := time.Now()
-	if !r.last.IsZero() {
-		if ms := now.Sub(r.last).Milliseconds(); ms > 0 {
-			r.lines = append(r.lines, fmt.Sprintf("wait %d", ms))
-		}
+	r.flush()
+	if ms := r.gap(); ms > 0 {
+		r.write(fmt.Sprintf("wait %d", ms))
 	}
-	r.last = now
 	if down {
 		r.held[id] = true
 	} else {
 		delete(r.held, id)
 	}
-	r.lines = append(r.lines, line)
+	r.write(line)
 }
 
+func (r *recorder) scroll(n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.on || n == 0 || r.full() {
+		return
+	}
+	r.flush()
+	if ms := r.gap(); ms > 0 {
+		r.write(fmt.Sprintf("wait %d", ms))
+	}
+	r.write(fmt.Sprintf("scroll %d", max(-50, min(50, n))))
+}
+
+// motion records mouse movement: how far the mouse itself moved, and where the pointer is in the window.
+func (r *recorder) motion(dx, dy int, where func() (x, y float64, inside bool)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.on || r.full() {
+		return
+	}
+	r.dx += dx
+	r.dy += dy
+	if time.Since(r.sample) < sampleMs*time.Millisecond {
+		return
+	}
+	r.sample = time.Now()
+	r.x, r.y, r.inside = where()
+	r.flush()
+}
+
+func abs[T int | float64](a T) T { return max(a, -a) }
+
+// flush writes down movement so far. While Roblox holds the pointer still (turning the camera),
+// what counts is how far the mouse moved. Otherwise it's where the pointer is.
+func (r *recorder) flush() {
+	if !r.inside || r.dx == 0 && r.dy == 0 {
+		return
+	}
+	still := r.seen && abs(r.x-r.px) < .002 && abs(r.y-r.py) < .003
+	edge := r.x < .004 || r.x > .996 || r.y < .004 || r.y > .996
+	switch {
+	case r.held["r"] || still && !edge && abs(r.dx)+abs(r.dy) >= 4:
+		r.write(fmt.Sprintf("turn %d %d %d", max(-9999, min(9999, r.dx)), max(-9999, min(9999, r.dy)), r.gap()))
+	case !r.seen || !still:
+		r.write(fmt.Sprintf("move %.4f %.4f %d", r.x, r.y, r.gap()))
+	case edge:
+	default:
+		return // too small to tell yet, so keep adding up
+	}
+	r.dx, r.dy, r.px, r.py, r.seen = 0, 0, r.x, r.y, true
+}
+
+// finish ends the recording. Only mouse wiggles with no presses still count.
 func (r *recorder) finish() string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.on = false
+	if len(r.lines) == 0 {
+		return ""
+	}
+	if ms := r.gap(); ms > 0 {
+		r.write(fmt.Sprintf("wait %d", min(ms, 1000)))
+	}
+	for k := range r.held { // let go of anything still held, so it repeats cleanly
+		switch k {
+		case "m":
+			r.write("mup")
+		case "r":
+			r.write("rup")
+		default:
+			r.write("up " + k)
+		}
+	}
+	r.held = map[string]bool{}
 	return strings.Join(r.lines, "\n")
 }

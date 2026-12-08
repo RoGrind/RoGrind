@@ -124,7 +124,7 @@ func (a *app) update() error {
 	}
 	a.updating = true
 	if a.rec.active() {
-		a.record(false)
+		a.record(false, false)
 	}
 	a.mu.Unlock()
 	a.play.halt()
