@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -320,9 +322,58 @@ func (a *app) setPicture(s string) error {
 	return nil
 }
 
+// ---- macros people post ----
+
+func (a *app) sharedMacros(place int64, q string, newest bool) ([]json.RawMessage, error) {
+	body := map[string]any{"p": place, "q": clip(q, 40), "newest": newest}
+	out := []json.RawMessage{}
+	a.mu.Lock()
+	on := a.me.UID != ""
+	a.mu.Unlock()
+	if on {
+		return out, a.rpc("macro_find", body, &out)
+	}
+	_, e := cloud("POST", "/rest/v1/rpc/macro_find", "", body, &out)
+	return out, e
+}
+
+func (a *app) postMacro(q request) error {
+	a.mu.Lock()
+	var m *Macro
+	for i := range a.d.Macros {
+		if a.d.Macros[i].ID == q.ID {
+			c := a.d.Macros[i]
+			m = &c
+		}
+	}
+	game := ""
+	if m != nil {
+		game = a.gameName(m.Place)
+	}
+	a.mu.Unlock()
+	if m == nil {
+		return errors.New("That macro is gone")
+	}
+	if m.Place == 0 {
+		return errors.New("Pick a game for it first")
+	}
+	if _, e := parseMacro(m.Steps); e != nil {
+		return e
+	}
+	return a.rpc("macro_post", map[string]any{"p": m.Place, "game": game, "name": q.Name, "about": q.Steps, "steps": m.Steps, "loops": m.Loops}, nil)
+}
+
 // marketAction handles market, report and moderation actions.
 func (a *app) marketAction(q request) (bool, error) {
 	switch q.Do {
+	case "macroPost":
+		return true, a.postMacro(q)
+	case "macroDo":
+		n, e := strconv.ParseInt(q.ID, 10, 64)
+		if e != nil {
+			return true, errors.New("That macro is gone")
+		}
+		return true, a.rpc("macro_act", map[string]any{"m": n, "act": q.Code}, nil)
 	case "buy":
 		return true, a.buy(q.ID)
 	case "equip":

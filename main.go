@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -126,13 +127,23 @@ type Data struct {
 	Break   float64           `json:"break"`
 }
 type GameList struct {
-	Updated string            `json:"updated"`
-	Games   []Game            `json:"games"`
-	Kinds   map[string]Preset `json:"kinds"`
-	Library []ReadyMacro      `json:"library"`
+	Updated   string            `json:"updated"`
+	Games     []Game            `json:"games"`
+	Kinds     map[string]Preset `json:"kinds"`
+	Library   []ReadyMacro      `json:"library"`
+	Community bool              `json:"community"`
+}
+
+// detection is what game detection can see, for the report in Settings.
+type detection struct {
+	Open  bool  `json:"open"`
+	Logs  int   `json:"logs"`
+	Joins int   `json:"joins"`
+	Place int64 `json:"place"`
 }
 
 type app struct {
+	seen     detection
 	mu       sync.Mutex
 	d        Data
 	list     GameList
@@ -233,15 +244,23 @@ func (a *app) game(place int64) *Game {
 	return nil
 }
 
-func (a *app) watch(dir string) {
-	w := &logWatcher{dir: dir}
+func (a *app) watch(local string) {
+	w := &logWatcher{}
 	var seen int64
 	known := map[int64]Recent{}
 	var retry time.Time
 	for ; ; time.Sleep(2 * time.Second) {
-		place := w.poll()
-		if !robloxRunning() {
+		w.dirs = logDirs(local)
+		place, open := w.poll(), robloxRunning()
+		a.mu.Lock()
+		a.seen = detection{Open: open, Logs: w.files, Joins: w.joins, Place: place}
+		a.mu.Unlock()
+		if !open {
 			place = 0
+			// Roblox crashed or was killed, so nothing in the old logs is still being played
+			for _, l := range w.logs {
+				l.place = 0
+			}
 		}
 		if place == 0 {
 			if seen != 0 {
@@ -762,7 +781,7 @@ func (a *app) state() map[string]any {
 	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "draft": a.draft, "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
-		"list": a.list, "icons": a.icons, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
+		"list": a.list, "icons": a.icons, "seen": a.seen, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {
 		st["qr"] = qrCode("https://ntfy.sh/" + a.d.Phone.Topic)
 	}
@@ -833,6 +852,20 @@ func (a *app) handler() http.Handler {
 			out["error"] = e.Error()
 		} else {
 			out["list"] = l
+			var mm json.RawMessage
+			if a.rpc("macro_mod", map[string]any{}, &mm) == nil {
+				out["macros"] = mm
+			}
+		}
+		json.NewEncoder(w).Encode(out)
+	}))
+	m.HandleFunc("GET /api/shared", auth(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		place, _ := strconv.ParseInt(q.Get("place"), 10, 64)
+		l, e := a.sharedMacros(place, q.Get("q"), q.Get("new") == "1")
+		out := map[string]any{"macros": l}
+		if e != nil {
+			out["error"] = e.Error()
 		}
 		json.NewEncoder(w).Encode(out)
 	}))
@@ -896,7 +929,7 @@ func main() {
 		fatal("RoGrind couldn't find a place to save your data.")
 		return
 	}
-	logs := filepath.Join(dir, "Roblox", "logs")
+	local := dir
 	dir = filepath.Join(dir, "RoGrind")
 	if e := os.MkdirAll(dir, 0o700); e != nil {
 		fatal("RoGrind couldn't create its data folder.")
@@ -910,7 +943,7 @@ func main() {
 	}
 	go http.Serve(ln, a.handler())
 	go func() { a.refreshList(); a.loadIcons() }()
-	go a.watch(logs)
+	go a.watch(local)
 	go a.tick()
 	go a.marketLoop()
 	go a.syncLoop()

@@ -91,28 +91,49 @@ func TestPlayer(t *testing.T) {
 }
 
 func TestLog(t *testing.T) {
-	w := &logWatcher{dir: t.TempDir()}
-	if w.poll() != 0 {
-		t.Fatal()
+	local := t.TempDir()
+	dir := filepath.Join(local, "Roblox", "logs")
+	store := filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr", "LocalState", "logs")
+	os.MkdirAll(dir, 0o700)
+	os.MkdirAll(store, 0o700)
+	w := &logWatcher{dirs: logDirs(local)}
+	if len(w.dirs) != 2 || w.poll() != 0 {
+		t.Fatal(w.dirs)
 	}
-	n := filepath.Join(w.dir, "0.650_2026_Player_AB_last.log")
-	add := func(s string) {
+	add := func(n, s string) {
 		f, _ := os.OpenFile(n, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		f.WriteString(s)
 		f.Close()
 	}
-	add("x\n2026 [FLog::Output] ! Joining game 'ab-12' pla")
-	if w.poll() != 0 {
-		t.Fatal("half line")
+	want := func(p int64) {
+		t.Helper()
+		if g := w.poll(); g != p {
+			t.Fatal(g, "want", p)
+		}
 	}
-	add("ce 2753915549 at 10.0.0.1\n")
-	if p := w.poll(); p != 2753915549 {
-		t.Fatal(p)
+	ts := func(m int) string {
+		return time.Now().UTC().Add(time.Duration(m) * time.Minute).Format("2006-01-02T15:04:05.000Z")
 	}
-	add("[FLog::Network] Time to disconnect replication data: 1\n")
-	if w.poll() != 0 {
-		t.Fatal("still in game")
-	}
+	main := filepath.Join(dir, "0.700.0_20261208T2100Z_Player_AB_last.log")
+	add(main, ts(-30)+",1,2,6 [FLog::Output] ! Joining game 'ab-12' pla")
+	want(0)
+	add(main, "ce 2753915549 at 10.0.0.1\r\n")
+	want(2753915549)
+	// a short-lived second log that looks newer must not hide the game
+	add(filepath.Join(dir, "0.700.0_20261208T2105Z_Player_CD_last.log"), ts(-25)+",1,2,6 [FLog::Output] starting\n")
+	future := time.Now().Add(time.Minute)
+	os.Chtimes(filepath.Join(dir, "0.700.0_20261208T2105Z_Player_CD_last.log"), future, future)
+	want(2753915549)
+	add(filepath.Join(dir, "0.700.0_20261208T2105Z_Studio_XX_last.log"), ts(0)+",1,2,6 [FLog::Output] ! Joining game 'x' place 99999 at 1\n")
+	want(2753915549)
+	add(main, ts(-20)+",1 [FLog::Network] Time to disconnect replication data: 1\n")
+	want(0)
+	add(main, ts(-19)+",1,2,6 [FLog::GameJoinLoadTime] Report game_join_loadtime: placeid:920587237, universeid:1, userid:5\n")
+	want(920587237)
+	add(filepath.Join(store, "1_Player_EF.log"), ts(-5)+",1,2,6 [FLog::Output] ! Joining game 'q' place 142823291 at 1\n")
+	want(142823291)
+	add(filepath.Join(store, "1_Player_EF.log"), ts(-4)+",1 [FLog::SingleSurfaceApp] leaveUGCGameInternal\n")
+	want(0)
 }
 
 func TestRecorderRoundTrip(t *testing.T) {

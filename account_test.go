@@ -258,6 +258,71 @@ func TestLiveAccounts(t *testing.T) {
 	if _, e := cloud("POST", "/rest/v1/owned", a.me.access, map[string]any{"user_id": a.me.UID, "item": "crown"}, nil); e == nil {
 		t.Error("SECURITY: gave itself an item")
 	}
+	// posting macros
+	if _, e := a.sharedMacros(0, "", true); e != nil {
+		t.Fatal("macro posting isn't set up: ", e)
+	}
+	a.do(request{Do: "macroSave", Name: "Test macro", Steps: "# hi fuck\nclick\nkey E\nwait 50", Speed: 1, Place: 920587237})
+	a.do(request{Do: "macroSave", Name: "Chat macro", Steps: "key SLASH\nkey H\nkey ENTER", Speed: 1, Place: 920587237})
+	a.do(request{Do: "macroSave", Name: "Anywhere", Steps: "click", Speed: 1})
+	ms := a.d.Macros
+	for _, bad := range []request{{ID: ms[1].ID, Name: "Chat spam"}, {ID: ms[2].ID, Name: "No game"}, {ID: ms[0].ID, Name: "sh1t macro"}, {ID: ms[0].ID, Name: "x"}, {ID: ms[0].ID, Name: "Good name", Steps: "join evil.com"}} {
+		if a.postMacro(bad) == nil {
+			t.Error("SECURITY: posted ", bad)
+		}
+	}
+	if e := a.postMacro(request{ID: ms[0].ID, Name: "Live test macro", Steps: "It clicks"}); e != nil {
+		t.Fatal("post: ", e)
+	}
+	type sm struct {
+		ID                  int64
+		Name, Steps, Author string
+		Mine                bool
+	}
+	find := func(x *app) (out []sm) {
+		l, e := x.sharedMacros(920587237, "live test", true)
+		if e != nil {
+			t.Error("find macros: ", e)
+		}
+		for _, r := range l {
+			var m sm
+			json.Unmarshal(r, &m)
+			out = append(out, m)
+		}
+		return
+	}
+	got := find(a)
+	if len(got) != 1 || got[0].Steps != "click\nkey e\nwait 50" || !got[0].Mine || got[0].Author != "Roblox" {
+		t.Fatal("shared: ", got)
+	}
+	if _, e := parseMacro(got[0].Steps); e != nil {
+		t.Error(e)
+	}
+	if g := find(testApp(t)); len(g) != 1 || g[0].Mine { // signed out
+		t.Error("others can't see it: ", g)
+	}
+	for _, x := range []string{"like", "unlike", "add"} {
+		if e := a.rpc("macro_act", map[string]any{"m": got[0].ID, "act": x}, nil); e != nil {
+			t.Error(x, e)
+		}
+	}
+	for _, x := range []string{"report", "keep"} {
+		if a.rpc("macro_act", map[string]any{"m": got[0].ID, "act": x}, nil) == nil {
+			t.Error("SECURITY: ", x)
+		}
+	}
+	if a.rpc("macro_mod", map[string]any{}, nil) == nil {
+		t.Error("SECURITY: macro reports")
+	}
+	if _, e := cloud("POST", "/rest/v1/rpc/macro_act", "", map[string]any{"m": got[0].ID, "act": "delete"}, nil); e == nil {
+		t.Error("SECURITY: deleted while signed out")
+	}
+	if _, e := cloud("GET", "/rest/v1/shared?select=*", a.me.access, nil, nil); e == nil {
+		t.Error("SECURITY: read shared")
+	}
+	if e := a.rpc("macro_act", map[string]any{"m": got[0].ID, "act": "delete"}, nil); e != nil || len(find(a)) != 0 {
+		t.Error("delete: ", e)
+	}
 	// pictures
 	img := image.NewRGBA(image.Rect(0, 0, 256, 256))
 	for i := 0; i < 256*256; i++ {
