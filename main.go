@@ -765,6 +765,18 @@ func (a *app) do(q request) error {
 		}
 		a.small(true, true)
 		a.d.Active = q.ID
+	case "macroLoop":
+		for i := range a.d.Macros {
+			if a.d.Macros[i].ID == q.ID {
+				a.d.Macros[i].Loops = 1
+				if q.On {
+					a.d.Macros[i].Loops = 0
+				}
+				if n, _ := a.play.status(); n == a.d.Macros[i].Name {
+					a.play.loop(q.On)
+				}
+			}
+		}
 	case "macroStop":
 		a.play.halt()
 		return nil
@@ -886,6 +898,7 @@ func (a *app) undelete(id string, t []Timer, g []Goal, m []Macro, active string)
 
 func (a *app) state() map[string]any {
 	name, msg := a.play.status()
+	round, _ := a.play.rounds()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	d := a.d // recordings can be long, so the page asks for the steps only when it needs them
@@ -894,7 +907,7 @@ func (a *app) state() map[string]any {
 		d.Macros[i].Steps = ""
 	}
 	st := map[string]any{"d": d, "soc": a.soc, "dc": a.dc, "dlink": a.dlink, "mini": a.mini, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
-		"playing": name, "playMsg": msg, "recording": a.rec.active(), "recAt": a.rec.since(), "draftN": a.draftN,
+		"playing": name, "playMsg": msg, "round": round, "recording": a.rec.active(), "recAt": a.rec.since(), "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
 		"list": a.list, "icons": a.icons, "seen": a.seen, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
 	if a.d.Phone.On {

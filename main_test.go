@@ -61,7 +61,7 @@ func TestPlayer(t *testing.T) {
 	ops, _ := parseMacro("hold W 5000")
 	run := func(act func(*fake, *player)) (*fake, string) {
 		f, p := &fake{focus: true, down: map[uint16]bool{}}, &player{}
-		p.start(f, "m", ops, 0, 1, time.Second, nil)
+		p.start(f, "m", ops, 1, 1, time.Second, nil)
 		if p.start(f, "m2", ops, 0, 1, time.Second, nil) {
 			t.Error("two macros at once")
 		}
@@ -226,6 +226,44 @@ func TestRecordSaves(t *testing.T) {
 	a.record(true, false)
 	if a.record(false, false) == nil || len(a.d.Macros) != 2 {
 		t.Fatal("saved nothing")
+	}
+}
+
+func TestKeepRepeating(t *testing.T) {
+	ops, _ := parseMacro("hold W 30")
+	f, p := &fake{focus: true, down: map[uint16]bool{}}, &player{}
+	focus := func(on bool) { f.mu.Lock(); f.focus = on; f.mu.Unlock() }
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for i := 0; i < 300; i++ {
+			if ok() {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		_, m := p.status()
+		t.Fatal(what, m)
+	}
+	p.start(f, "m", ops, 0, 1, time.Second, nil)
+	until("repeat", func() bool { n, _ := p.rounds(); return n >= 3 })
+	focus(false)
+	until("pause", func() bool { _, m := p.status(); return strings.HasPrefix(m, "Paused") && !f.held() })
+	n, _ := p.rounds()
+	focus(true)
+	until("resume", func() bool { x, _ := p.rounds(); return x > n+1 })
+	p.loop(false) // finishes this time, then stops
+	if e := wait(t, p); e != "Finished" || f.held() {
+		t.Fatal(e)
+	}
+	// turning it on while it plays once
+	p.start(f, "m", ops, 1, 1, time.Second, nil)
+	p.loop(true)
+	until("turned on", func() bool { x, _ := p.rounds(); return x >= 3 })
+	focus(false)
+	until("pause", func() bool { _, m := p.status(); return strings.HasPrefix(m, "Paused") })
+	p.halt()
+	if e := wait(t, p); e != "Stopped" {
+		t.Fatal(e)
 	}
 }
 

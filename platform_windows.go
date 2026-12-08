@@ -185,7 +185,7 @@ func discordOpen(i int) (io.ReadWriteCloser, error) {
 
 // ---- the small window at the side, for recording and playing macros ----
 
-const miniW, miniH = 330, 210
+const miniW, miniH = 330, 246
 
 var (
 	miniMu   sync.Mutex

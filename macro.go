@@ -198,6 +198,8 @@ func parseMacro(src string) ([]op, error) {
 	return out, nil
 }
 
+const leftRoblox = "Stopped because you left Roblox"
+
 type inputDev interface {
 	Key(vk uint16, down bool)
 	Button(btn int, down, at bool, x, y float64)
@@ -208,17 +210,35 @@ type inputDev interface {
 }
 
 type player struct {
-	mu   sync.Mutex
-	stop chan struct{}
-	name string
-	msg  string
-	n    int64 // presses and clicks in this run
+	mu      sync.Mutex
+	stop    chan struct{}
+	name    string
+	msg     string
+	n       int64 // presses and clicks in this run
+	forever bool  // keep repeating until stopped
+	round   int   // which time through this is
 }
 
 func (p *player) status() (string, string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.name, p.msg
+}
+
+// loop turns repeating on or off, even while a macro is playing.
+func (p *player) loop(on bool) { p.mu.Lock(); p.forever = on; p.mu.Unlock() }
+
+func (p *player) rounds() (int, bool) { p.mu.Lock(); defer p.mu.Unlock(); return p.round, p.forever }
+
+// again says whether to go around again after n times.
+func (p *player) again(n, loops int) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.forever && n >= max(1, loops) {
+		return false
+	}
+	p.round = n + 1
+	return true
 }
 
 func (p *player) say(s string) { p.mu.Lock(); p.msg = s; p.mu.Unlock() }
@@ -241,6 +261,7 @@ func (p *player) start(d inputDev, name string, ops []op, loops int, speed float
 	}
 	stop := make(chan struct{})
 	p.stop, p.name, p.msg, p.n = stop, name, "Click into Roblox to start", 0
+	p.forever, p.round = loops == 0, 1
 	p.mu.Unlock()
 	go func() {
 		end := p.run(d, stop, ops, loops, speed, focusWait)
@@ -277,14 +298,17 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 	}
 	p.say("Running")
 	keys, btns := map[uint16]bool{}, map[int]bool{}
-	defer func() { // never leave a key or button stuck down
+	letGo := func() { // never leave a key or button stuck down
 		for k := range keys {
 			d.Key(k, false)
 		}
 		for b := range btns {
 			d.Button(b, false, false, 0, 0)
 		}
-	}()
+		clear(keys)
+		clear(btns)
+	}
+	defer letGo()
 	// rest returns a reason to stop, or "".
 	// It keeps to a timetable, so small delays don't add up over a long recording.
 	next := time.Now()
@@ -298,7 +322,7 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 				return "Stopped"
 			}
 			if !d.RobloxFocused() {
-				return "Stopped because you left Roblox"
+				return leftRoblox
 			}
 			left := time.Until(end)
 			if left <= 0 {
@@ -307,7 +331,30 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 			time.Sleep(min(left, 30*time.Millisecond))
 		}
 	}
-	for n := 0; loops == 0 || n < loops; n++ {
+	// back waits for Roblox to be in front again, if the macro keeps repeating.
+	back := func(why string) string {
+		if _, on := p.rounds(); why != leftRoblox || !on {
+			return why
+		}
+		letGo()
+		p.say("Paused. Click back into Roblox")
+		for ok, t := 0, time.Now(); ok < 20; time.Sleep(50 * time.Millisecond) { // a second in front, so it doesn't jump in too soon
+			if stopped() {
+				return "Stopped"
+			}
+			if time.Since(t) > 30*time.Minute {
+				return leftRoblox
+			}
+			if ok++; !d.RobloxFocused() {
+				ok = 0
+			}
+		}
+		p.say("Running")
+		next = time.Now()
+		return ""
+	}
+rounds:
+	for n := 0; p.again(n, loops); n++ {
 		for _, o := range ops {
 			dur := time.Duration(0)
 			if o.kind == "key" || o.kind == "btn" {
@@ -317,7 +364,11 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 				dur = time.Duration(float64(o.ms) / speed * float64(time.Millisecond))
 			}
 			if why := rest(dur); why != "" {
-				return why
+				if why = back(why); why != "" {
+					return why
+				}
+				n--
+				continue rounds // start this time over
 			}
 			if o.down {
 				p.mu.Lock()
@@ -348,7 +399,9 @@ func (p *player) run(d inputDev, stop chan struct{}, ops []op, loops int, speed 
 			}
 		}
 		if why := rest(15 * time.Millisecond); why != "" {
-			return why
+			if why = back(why); why != "" {
+				return why
+			}
 		}
 	}
 	return "Finished"
