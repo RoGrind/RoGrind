@@ -2,7 +2,7 @@ name: Build RoGrind
 on:
   push:
     branches: [main]
-    paths-ignore: ["README.md", "data/**", "bot/**"]
+    paths-ignore: ["README.md", "data/**", "bot/**", "docs/**"]
   workflow_dispatch:
 permissions:
   contents: write
