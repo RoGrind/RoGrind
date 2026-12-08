@@ -6,6 +6,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 jobs:
   build:
     runs-on: windows-latest
@@ -32,6 +34,12 @@ jobs:
           test -f "$app" && test -f "$menu"
           "$app" --uninstall --silent
           test ! -f "$app" && test ! -f "$menu"
+      - name: Prove these files were built here from this code
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            RoGrind.exe
+            RoGrind-Setup.exe
       - run: gh release create "v1.17.$GITHUB_RUN_NUMBER" RoGrind-Setup.exe RoGrind.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "RoGrind 1.17.$GITHUB_RUN_NUMBER" --notes "Download RoGrind-Setup.exe below and run it."
         env:
           GH_TOKEN: ${{ github.token }}

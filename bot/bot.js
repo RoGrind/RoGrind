@@ -30,7 +30,7 @@ export const ROLES = [
   ['member', '👤 Member', 0, false, 0n], ['p_up', '📢 Updates', 0, false, 0n], ['p_gw', '🎁 Giveaways', 0, false, 0n], ['p_mac', '🆕 New macros', 0, false, 0n]];
 // who: all = everyone, in = members, staff. ro = read only
 export const LAYOUT = [
-  ['c_start', '📌 START HERE', 'all', [['welcome', '👋・welcome', 1], ['rules', '📜・rules', 1], ['updates', '📢・updates', 1], ['roles', '🔔・pick-roles', 1], ['link', '🔗・link-account', 1], ['gw', '🎁・giveaways', 1], ['polls', '📊・polls', 1]]],
+  ['c_start', '📌 START HERE', 'all', [['welcome', '👋・welcome', 1], ['rules', '📜・rules', 1], ['safe', '🔒・is-it-safe', 1], ['updates', '📢・updates', 1], ['roles', '🔔・pick-roles', 1], ['link', '🔗・link-account', 1], ['gw', '🎁・giveaways', 1], ['polls', '📊・polls', 1]]],
   ['c_chat', '💬 HANG OUT', 'in', [['general', '💬・general'], ['show', '📸・showcase'], ['bot', '🤖・bot-commands']]],
   ['c_mac', '⚡ MACROS', 'in', [['newmac', '🆕・new-macros', 1], ['machelp', '🧠・macro-help'], ['board', '🏆・leaderboard', 1]]],
   ['c_help', '🛠️ HELP', 'in', [['support', '🎫・support', 1], ['bugs', '🐛・bugs', 1], ['ideas', '💡・ideas', 1]]],
@@ -61,6 +61,7 @@ export const CMD = {
   macros: ['rogrind', 'Find macros people posted', [opt('search', 'A game, macro or player', STR, { ...may, max_length: 40 })], cMacros],
   codes: ['rogrind', 'Get codes for a game', [opt('game', 'Which game', STR, { autocomplete: true })], cCodes],
   game: ['rogrind', 'See how a game is doing right now', [opt('game', 'Which game', STR, { autocomplete: true })], cGame],
+  safe: ['rogrind', 'See why RoGrind is safe, with proof', [], c => safeCard(c)],
   download: ['rogrind', 'Get RoGrind', [], cDownload],
   suggest: ['rogrind', 'Send an idea for RoGrind', [opt('idea', 'Your idea', STR, { min_length: 8, max_length: 800 })], c => cIdea(c, 'ideas', c.o.idea), { priv: 1 }],
   bug: ['rogrind', 'Report something broken', [opt('what', 'What went wrong', STR, { min_length: 8, max_length: 800 })], c => cIdea(c, 'bugs', c.o.what), { priv: 1 }],
@@ -500,6 +501,23 @@ async function syncSome(c, n) { const l = await c.rest('GET', `discord_links?sel
 async function cSync(c) { return card(null, `Updated ${await syncSome(c, 60)} people.`); }
 async function cStats(c) { const s = await c.rpc('bot_stats'), r = await c.rpc('bot_reports'), e = await c.get('error'); return card('📈 RoGrind', null, { color: BLUE, fields: [['🟢 On now', s.online], ['🙋 Accounts', s.accounts], ['🆕 This week', s.week], ['📅 Active today', s.active], ['⚡ Macros', s.macros], ['🔗 On Discord', s.links], ['🚨 Reports', r.macros.length + r.players.length]].map(([name, v]) => ({ name, value: num(v), inline: true })).concat(e ? [{ name: 'Last bot problem', value: cut(`${e.at.slice(0, 16)} ${e.e}`, 300) }] : []) }); }
 
+// ---- is it safe? everything here is checked against the app's code ----
+
+const REPO = 'https://github.com/RoGrind/RoGrind';
+function safeCard(c) {
+  return card('🔒 Is RoGrind safe?', `Good question. You should ask that about anything you download. **You don't have to trust us, because you can check.**`, {
+    foot: 'Only download RoGrind from github.com/RoGrind/RoGrind', color: BLUE, fields: [
+      { name: '❌ What RoGrind never does', value: `• Ask for your **Roblox password** or touch your **cookies**\n• Inject into Roblox or change the game\n• Ask for admin access\n• Read your files, photos or messages\n• Watch your keyboard when you aren't recording` },
+      { name: '👀 What it does do', value: `• Reads **Roblox's log files** to see what game you're in\n• **Only while recording**, saves the keys and mouse you use **in Roblox**\n• Plays macros back like a normal keyboard and mouse, only while Roblox is in front\n• Goes online for accounts, game info, phone alerts and updates` },
+      { name: '🔎 Proof 1: you can read the code', value: `All of it is [public](${REPO}). It uses **no outside code** that could hide something. Know a programmer? Ask them, or paste it into an AI and ask.` },
+      { name: '🏗️ Proof 2: GitHub makes the download', value: `The app isn't built on our PC. [GitHub builds it in public](${REPO}/actions) and [signs a record](${REPO}/attestations) showing which code it came from. To check a file you downloaded:\n\`gh attestation verify RoGrind-Setup.exe --repo RoGrind/RoGrind\`` },
+      { name: '🧪 Proof 3: scan it yourself', value: `Drop the file into [VirusTotal](https://www.virustotal.com/gui/home/upload) and about 70 antiviruses check it. A few might flag it, because it's new and macro apps press keys for you. Ask us about anything you see.` },
+      { name: '⚠️ Why does Windows warn me?', value: `Apps need a paid certificate to skip the "unknown publisher" box, and RoGrind doesn't have one yet. The warning means Windows **doesn't know it**, not that it found a virus.` },
+      { name: '🗑️ Change your mind?', value: `Uninstall it from Windows Settings like any app. You can delete your account in RoGrind, in Settings.` },
+      { name: '🎮 Can I get banned?', value: `Some games ban macros, so check the rules first. RoGrind doesn't hide them.` }],
+    rows: [row(url('Read the code', REPO, '📂'), url('Watch it get built', REPO + '/actions', '🏗️'), url('Build records', REPO + '/attestations', '📜'), url('Scan it', 'https://www.virustotal.com/gui/home/upload', '🧪'))] });
+}
+
 // ---- building the server ----
 
 const RULES = `**1. Be nice.** No bullying, hate or drama.
@@ -579,6 +597,7 @@ export async function cSetup(c) {
     });
     await put('welcome', card(`${E(c, 'rogrind')} Welcome to RoGrind!`, `The free Windows app that makes grinding on Roblox easier.\n\n📜 **Read the rules** in ${inCh(c, 'rules')} to get in\n🔗 **Connect your account** in ${inCh(c, 'link')}\n🔔 **Pick your pings** in ${inCh(c, 'roles')}\n🎫 **Need help?** Go to ${inCh(c, 'support')}`, { thumb: RAW + 'logo.png', rows: [getRow()] }));
     await put('rules', card('📜 Rules', RULES, { rows: [row(btn('I agree, let me in', 'agree', 3, '✅'))] }));
+    await put('safe', safeCard(c));
     await put('roles', card('🔔 Pick your pings', '📢 **Updates:** when RoGrind gets something new\n🎁 **Giveaways:** when you can win stuff\n🆕 **New macros:** when someone posts one\n\nPress one to get it. Press it again to remove it.', { rows: [row(btn('Updates', 'role:p_up', 2, '📢'), btn('Giveaways', 'role:p_gw', 2, '🎁'), btn('New macros', 'role:p_mac', 2, '🆕'))] }));
     await put('link', card('🔗 Connect your RoGrind account', `**1.** Open RoGrind and go to **Settings, Account**\n**2.** Press **Connect Discord** to get a code\n**3.** Press the button below and type it in\n\n**You get:**\n${E(c, 'rlevel')} A role for your level: ${LEVELS.map(x => x[1]).join(', ')}\n${E(c, 'rcoin')} 25 free coins a day with **/daily**\n${E(c, 'rgift')} Into coin giveaways\n\n🔒 We'll never ask for your password.`, { rows: [row(btn('Type my code', 'link', 3, '🔗'), url('Get RoGrind', GET, '📥'))] }));
     await put('support', card('🎫 Need help?', 'Press the button to talk to staff in private. Only you and staff can see it.', { rows: [row(btn('Open a ticket', 'ticket', 1, '🎫'))] }));
@@ -625,12 +644,15 @@ export async function tick(c) {
   const s = await c.get('tick') || {}, ok = async (what, fn) => { try { await fn(); } catch (e) { await c.set('error', { at: new Date().toISOString(), e: what + ': ' + String(e.message).slice(0, 400) }); } };
   // put channels where the list above says, once each time it changes. They keep who can see them.
   await ok('order', async () => {
-    if (s.order === 1) return;
-    const [k, , , list] = LAYOUT[0];
-    const at = await c.api('GET', `/guilds/${c.g.id}/channels`);
-    for (const [x] of list) if (at.find(y => y.id === ch(c, x))?.parent_id !== ch(c, k)) await c.api('PATCH', '/channels/' + ch(c, x), { parent_id: ch(c, k) });
+    if (s.order === 2) return;
+    const [k, , kind, list] = LAYOUT[0], at = await c.api('GET', `/guilds/${c.g.id}/channels`);
+    for (const [x, name, ro] of list) {
+      if (!ch(c, x)) { c.g.ids[x] = (at.find(y => y.parent_id === ch(c, k) && y.name === name) || await c.api('POST', `/guilds/${c.g.id}/channels`, { name, type: 0, parent_id: ch(c, k), permission_overwrites: overs(c, kind, !!ro) })).id; await c.set('guild', c.g); }
+      else if (at.find(y => y.id === ch(c, x))?.parent_id !== ch(c, k)) await c.api('PATCH', '/channels/' + ch(c, x), { parent_id: ch(c, k) });
+    }
+    if (!c.g.posts.safe) { c.g.posts.safe = (await c.api('POST', `/channels/${ch(c, 'safe')}/messages`, safeCard(c))).id; await c.set('guild', c.g); }
     await c.api('PATCH', `/guilds/${c.g.id}/channels`, list.map(([x], position) => ({ id: ch(c, x), position })));
-    s.order = 1;
+    s.order = 2;
   });
   await ok('macros', async () => {
     const l = await c.rpc('bot_macros', { q: '', after: s.macro || 0 });
