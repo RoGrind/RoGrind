@@ -43,11 +43,36 @@ type logWatcher struct {
 	joins  int
 }
 
-// logDirs lists the places Roblox keeps its logs: the normal app and the Microsoft Store one.
+// logDirs lists the places Roblox keeps its logs. The Xbox / Microsoft Store version can't write to the
+// normal place, so Windows gives it a private folder. Which part of it has changed over time, so look through it.
 func logDirs(local string) []string {
 	d := []string{filepath.Join(local, "Roblox", "logs")}
-	store, _ := filepath.Glob(filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_*", "LocalState", "logs"))
-	return append(d, store...)
+	pkgs, _ := os.ReadDir(filepath.Join(local, "Packages"))
+	for _, p := range pkgs {
+		if strings.Contains(strings.ToLower(p.Name()), "roblox") {
+			n := 0
+			findLogs(filepath.Join(local, "Packages", p.Name()), 6, &n, &d)
+		}
+	}
+	return d
+}
+
+func findLogs(dir string, deep int, n *int, out *[]string) {
+	list, _ := os.ReadDir(dir)
+	for _, f := range list {
+		if *n++; *n > 4000 || len(*out) > 20 {
+			return
+		}
+		if !f.IsDir() {
+			continue
+		}
+		p := filepath.Join(dir, f.Name())
+		if strings.EqualFold(f.Name(), "logs") {
+			*out = append(*out, p)
+		} else if deep > 0 {
+			findLogs(p, deep-1, n, out)
+		}
+	}
 }
 
 func (w *logWatcher) line(l *oneLog, b []byte) {

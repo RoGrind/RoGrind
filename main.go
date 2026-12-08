@@ -253,11 +253,14 @@ func (a *app) game(place int64) *Game {
 
 func (a *app) watch(local string) {
 	w := &logWatcher{}
+	var looked time.Time
 	var seen int64
 	known := map[int64]Recent{}
 	var retry time.Time
 	for ; ; time.Sleep(2 * time.Second) {
-		w.dirs = logDirs(local)
+		if time.Since(looked) > 30*time.Second {
+			w.dirs, looked = logDirs(local), time.Now()
+		}
 		place, open := w.poll(), robloxRunning()
 		a.mu.Lock()
 		a.seen = detection{Open: open, Logs: w.files, Joins: w.joins, Place: place}

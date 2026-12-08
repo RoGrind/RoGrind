@@ -98,7 +98,7 @@ func TestPlayer(t *testing.T) {
 func TestLog(t *testing.T) {
 	local := t.TempDir()
 	dir := filepath.Join(local, "Roblox", "logs")
-	store := filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr", "LocalState", "logs")
+	store := filepath.Join(local, "Packages", "ROBLOXCORPORATION.ROBLOX_55nm5eh3cm0pr", "LocalCache", "Local", "Roblox", "logs")
 	os.MkdirAll(dir, 0o700)
 	os.MkdirAll(store, 0o700)
 	w := &logWatcher{dirs: logDirs(local)}
