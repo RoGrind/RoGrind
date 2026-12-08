@@ -627,7 +627,9 @@ export async function tick(c) {
   await ok('order', async () => {
     if (s.order === 1) return;
     const [k, , , list] = LAYOUT[0];
-    await c.api('PATCH', `/guilds/${c.g.id}/channels`, list.map(([x], position) => ({ id: ch(c, x), position, parent_id: ch(c, k), lock_permissions: false })));
+    const at = await c.api('GET', `/guilds/${c.g.id}/channels`);
+    for (const [x] of list) if (at.find(y => y.id === ch(c, x))?.parent_id !== ch(c, k)) await c.api('PATCH', '/channels/' + ch(c, x), { parent_id: ch(c, k) });
+    await c.api('PATCH', `/guilds/${c.g.id}/channels`, list.map(([x], position) => ({ id: ch(c, x), position })));
     s.order = 1;
   });
   await ok('macros', async () => {
