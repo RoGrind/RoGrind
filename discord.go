@@ -55,12 +55,27 @@ func discordHello(c io.ReadWriter, id string) error {
 	return discordRead(c)
 }
 
-func discordStatus(c io.ReadWriter, game string, since int64) error {
-	act := map[string]any{"timestamps": map[string]int64{"start": since}}
-	if act["details"] = clip(game, 120); game == "" {
-		act["details"] = "Picking a game"
-	} else {
-		act["state"] = "Grinding with RoGrind"
+type discordCard struct {
+	game, icon    string
+	since         int64
+	level, streak int64
+}
+
+const discordLogo = "https://raw.githubusercontent.com/RoGrind/RoGrind/main/data/logo.png"
+
+func discordStatus(c io.ReadWriter, d discordCard) error {
+	act := map[string]any{"timestamps": map[string]int64{"start": d.since}}
+	art := map[string]string{"large_image": discordLogo, "large_text": "RoGrind"}
+	if act["details"] = "Picking a game"; d.game != "" {
+		act["details"] = clip(d.game, 120)
+		if d.icon != "" && len(d.icon) < 256 {
+			art = map[string]string{"large_image": d.icon, "large_text": clip(d.game, 120), "small_image": discordLogo, "small_text": "RoGrind"}
+		}
+	}
+	act["assets"] = art
+	act["state"] = fmt.Sprintf("Level %d", d.level)
+	if d.streak > 1 {
+		act["state"] = fmt.Sprintf("Level %d, %d-day streak", d.level, d.streak)
 	}
 	if repo != "" {
 		act["buttons"] = []map[string]string{{"label": "Get RoGrind", "url": "https://github.com/" + repo + "/releases/latest"}}
@@ -78,7 +93,8 @@ func (a *app) discordLoop() {
 	say := func(s string) { a.mu.Lock(); a.dc = s; a.mu.Unlock() }
 	for ; ; time.Sleep(15 * time.Second) {
 		a.mu.Lock()
-		id, game, since := a.list.Discord, a.cur.Name, a.since
+		id, game, since, icon := a.list.Discord, a.cur.Name, a.since, a.icons[a.cur.Place]
+		st := a.d.Stats.view(time.Now())
 		if a.cur.Place == 0 || since == 0 {
 			game, since = "", began
 		}
@@ -110,8 +126,11 @@ func (a *app) discordLoop() {
 				say("Can't find Discord. Open the Discord app on this PC.")
 			}
 		}
-		if want := fmt.Sprint(game, since); c != nil && want != shown {
-			if discordStatus(c, game, since) != nil {
+		var level, streak int64
+		fmt.Sscan(fmt.Sprint(st["level"], " ", st["streak"]), &level, &streak)
+		card := discordCard{game, icon, since, level, streak}
+		if want := fmt.Sprint(card); c != nil && want != shown {
+			if discordStatus(c, card) != nil {
 				c.Close()
 				c, shown = nil, ""
 				say("Discord turned it down. Trying again.")

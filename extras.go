@@ -242,7 +242,7 @@ func (a *app) loadIcons() {
 					URL string `json:"imageUrl"`
 				} `json:"data"`
 			}
-			if getJSON("https://thumbnails.roblox.com/v1/places/gameicons?size=150x150&format=Png&isCircular=false&placeIds="+strings.Join(want, ","), &r) == nil {
+			if getJSON("https://thumbnails.roblox.com/v1/places/gameicons?size=256x256&format=Png&isCircular=false&placeIds="+strings.Join(want, ","), &r) == nil {
 				a.mu.Lock()
 				for _, d := range r.Data {
 					if rbxImage(d.URL) {

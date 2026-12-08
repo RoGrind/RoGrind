@@ -19,13 +19,13 @@ func TestDiscord(t *testing.T) {
 	if e := discordHello(rw, "123"); e != nil {
 		t.Fatal(e)
 	}
-	if e := discordStatus(rw, "Blox Fruits", 5); e != nil {
+	if e := discordStatus(rw, discordCard{"Blox Fruits", "https://tr.rbxcdn.com/x", 5, 8, 10}); e != nil {
 		t.Fatal(e)
 	}
-	if discordStatus(rw, "", 1) == nil {
+	if discordStatus(rw, discordCard{since: 1}) == nil {
 		t.Fatal("missed an error")
 	}
-	if s := out.String(); !strings.Contains(s, `"client_id":"123"`) || !strings.Contains(s, `"details":"Blox Fruits"`) || out.Bytes()[0] != 0 {
+	if s := out.String(); !strings.Contains(s, `"client_id":"123"`) || !strings.Contains(s, `"details":"Blox Fruits"`) || !strings.Contains(s, `"large_image":"https://tr.rbxcdn.com/x"`) || !strings.Contains(s, `"state":"Level 8, 10-day streak"`) || out.Bytes()[0] != 0 {
 		t.Fatal(s)
 	}
 }
