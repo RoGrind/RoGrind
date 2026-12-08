@@ -56,10 +56,14 @@ func discordHello(c io.ReadWriter, id string) error {
 }
 
 func discordStatus(c io.ReadWriter, game string, since int64) error {
-	var act any
-	if game != "" {
-		act = map[string]any{"details": clip(game, 120), "state": "Grinding with RoGrind", "timestamps": map[string]int64{"start": since},
-			"buttons": []map[string]string{{"label": "Get RoGrind", "url": "https://github.com/" + repo + "/releases/latest"}}}
+	act := map[string]any{"timestamps": map[string]int64{"start": since}}
+	if act["details"] = clip(game, 120); game == "" {
+		act["details"] = "Picking a game"
+	} else {
+		act["state"] = "Grinding with RoGrind"
+	}
+	if repo != "" {
+		act["buttons"] = []map[string]string{{"label": "Get RoGrind", "url": "https://github.com/" + repo + "/releases/latest"}}
 	}
 	if e := discordSend(c, 1, map[string]any{"cmd": "SET_ACTIVITY", "nonce": newID(), "args": map[string]any{"pid": os.Getpid(), "activity": act}}); e != nil {
 		return e
@@ -70,11 +74,13 @@ func discordStatus(c io.ReadWriter, game string, since int64) error {
 func (a *app) discordLoop() {
 	var c io.ReadWriteCloser
 	using, shown := "", ""
+	began := time.Now().Unix()
+	say := func(s string) { a.mu.Lock(); a.dc = s; a.mu.Unlock() }
 	for ; ; time.Sleep(15 * time.Second) {
 		a.mu.Lock()
 		id, game, since := a.list.Discord, a.cur.Name, a.since
-		if !a.d.Discord || a.cur.Place == 0 {
-			game = ""
+		if a.cur.Place == 0 || since == 0 {
+			game, since = "", began
 		}
 		on := a.d.Discord && discordID.MatchString(id)
 		a.mu.Unlock()
@@ -83,14 +89,14 @@ func (a *app) discordLoop() {
 			c, shown = nil, ""
 		}
 		if !on {
+			say("")
 			continue
 		}
 		if c == nil {
-			if game == "" {
-				continue
-			}
+			found := false
 			for i := 0; i < 10 && c == nil; i++ {
 				if f, e := discordOpen(i); e == nil {
+					found = true
 					if discordHello(f, id) == nil {
 						c, using = f, id
 					} else {
@@ -98,13 +104,20 @@ func (a *app) discordLoop() {
 					}
 				}
 			}
+			if c == nil && found {
+				say("Discord didn't answer. Restart Discord.")
+			} else if c == nil {
+				say("Can't find Discord. Open the Discord app on this PC.")
+			}
 		}
 		if want := fmt.Sprint(game, since); c != nil && want != shown {
 			if discordStatus(c, game, since) != nil {
 				c.Close()
 				c, shown = nil, ""
+				say("Discord turned it down. Trying again.")
 			} else {
 				shown = want
+				say("Connected. It shows on your Discord profile.")
 			}
 		}
 	}

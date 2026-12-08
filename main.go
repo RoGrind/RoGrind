@@ -146,6 +146,7 @@ type detection struct {
 }
 
 type app struct {
+	dc       string // how the Discord status is going
 	soc      social
 	heads    map[int64]string
 	mini     bool // the window is small, at the side
@@ -888,7 +889,7 @@ func (a *app) state() map[string]any {
 	for i := range d.Macros {
 		d.Macros[i].Steps = ""
 	}
-	st := map[string]any{"d": d, "soc": a.soc, "mini": a.mini, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
+	st := map[string]any{"d": d, "soc": a.soc, "dc": a.dc, "mini": a.mini, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "recAt": a.rec.since(), "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
 		"list": a.list, "icons": a.icons, "seen": a.seen, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}

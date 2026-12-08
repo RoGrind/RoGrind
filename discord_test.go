@@ -22,7 +22,7 @@ func TestDiscord(t *testing.T) {
 	if e := discordStatus(rw, "Blox Fruits", 5); e != nil {
 		t.Fatal(e)
 	}
-	if discordStatus(rw, "", 0) == nil {
+	if discordStatus(rw, "", 1) == nil {
 		t.Fatal("missed an error")
 	}
 	if s := out.String(); !strings.Contains(s, `"client_id":"123"`) || !strings.Contains(s, `"details":"Blox Fruits"`) || out.Bytes()[0] != 0 {
