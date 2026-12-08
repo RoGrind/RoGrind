@@ -284,6 +284,7 @@ func (a *app) signInID(id int64, name, pass string) error {
 	}
 	a.linkRoblox(name)
 	go func() { a.loadMarket(); a.checkIn() }()
+	go func() { a.syncFriends(); a.syncQuests() }()
 	a.syncNow(false) // the sign-in worked either way; problems show in settings
 	return nil
 }
@@ -293,6 +294,7 @@ func (a *app) signOut() {
 	tok := a.me.access
 	a.me = session{gen: a.me.gen + 1}
 	a.mk.Owned, a.mk.Look, a.mk.Coins = nil, Look{}, 0
+	a.soc = social{}
 	os.Remove(a.accountFile())
 	a.mu.Unlock()
 	if tok != "" {
@@ -500,34 +502,11 @@ func (a *app) players(q string) ([]player2, error) {
 	if _, e = cloud("GET", path, tok, nil, &out); e != nil {
 		return out, e
 	}
-	// without a picture of their own, use their Roblox one
-	var ids []int64
-	for _, p := range out {
-		if p.Roblox > 0 {
-			ids = append(ids, p.Roblox)
-		}
-	}
-	pics := map[int64]string{}
-	chunks(ids, 50, func(s string) {
-		var r struct {
-			Data []struct {
-				ID  int64  `json:"targetId"`
-				URL string `json:"imageUrl"`
-			} `json:"data"`
-		}
-		getJSON("https://thumbnails.roblox.com/v1/users/avatar-headshot?size=150x150&format=Png&userIds="+s, &r)
-		for _, d := range r.Data {
-			if rbxImage(d.URL) {
-				pics[d.ID] = d.URL
-			}
-		}
-	})
+	var ps []*player2
 	for i := range out {
-		out[i].Pic = pics[out[i].Roblox]
-		if u := picURL(out[i].Custom); u != "" {
-			out[i].Pic = u
-		}
+		ps = append(ps, &out[i])
 	}
+	a.faces(ps)
 	return out, nil
 }
 
@@ -618,6 +597,9 @@ func (a *app) linkRoblox(name string) error {
 // account handles actions that talk to the internet, so they can't hold the lock.
 func (a *app) account(q request) (bool, error) {
 	if done, e := a.marketAction(q); done {
+		return true, e
+	}
+	if done, e := a.socialAction(q); done {
 		return true, e
 	}
 	name := strings.TrimPrefix(strings.TrimSpace(q.Name), "@")

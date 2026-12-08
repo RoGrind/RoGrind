@@ -2,7 +2,11 @@
 
 package main
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"io"
+)
 
 // Stand-in so the app can be tested on other systems. RoGrind is Windows only.
 type device struct{}
@@ -16,6 +20,9 @@ func (device) RobloxFocused() bool                      { return true }
 func robloxRunning() bool                               { return true }
 func notify(t, s string)                                { fmt.Println("notify:", t, s) }
 func recordHooks(bool)                                  {}
+func robloxReady() bool                                 { return true }
+func miniWindow(bool, bool, bool)                       {}
+func discordOpen(int) (io.ReadWriteCloser, error)       { return nil, errors.New("no") }
 func panicKey(bool)                                     {}
 func toggleWindow(string, bool)                         {}
 func showWindow(string, bool)                           {}

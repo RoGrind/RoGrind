@@ -106,25 +106,27 @@ type Recent struct {
 	At    int64  `json:"at"`
 }
 type Data struct {
-	Timers  []Timer           `json:"timers"`
-	Goals   []Goal            `json:"goals"`
-	Macros  []Macro           `json:"macros"`
-	Codes   map[int64][]Code  `json:"codes"`
-	Marks   map[string]string `json:"marks"`
-	Recent  []Recent          `json:"recent"`
-	Active  string            `json:"active"`
-	Pin     bool              `json:"pin"`
-	AgreeAt int64             `json:"agreeAt"`
-	Stats   Stats             `json:"stats"`
-	Phone   Phone             `json:"phone"`
-	Favs    []Fav             `json:"favs"`
-	Uni     map[int64]int64   `json:"uni"`
-	Accent  string            `json:"accent"`
-	Theme   string            `json:"theme"`
-	NoAuto  bool              `json:"noAuto"`
-	Motion  bool              `json:"motion"`
-	Profile Profile           `json:"profile"`
-	Break   float64           `json:"break"`
+	Timers   []Timer           `json:"timers"`
+	Goals    []Goal            `json:"goals"`
+	Macros   []Macro           `json:"macros"`
+	Codes    map[int64][]Code  `json:"codes"`
+	Marks    map[string]string `json:"marks"`
+	Recent   []Recent          `json:"recent"`
+	Active   string            `json:"active"`
+	Pin      bool              `json:"pin"`
+	AgreeAt  int64             `json:"agreeAt"`
+	Stats    Stats             `json:"stats"`
+	Phone    Phone             `json:"phone"`
+	Favs     []Fav             `json:"favs"`
+	Uni      map[int64]int64   `json:"uni"`
+	Accent   string            `json:"accent"`
+	Theme    string            `json:"theme"`
+	NoAuto   bool              `json:"noAuto"`
+	Motion   bool              `json:"motion"`
+	Profile  Profile           `json:"profile"`
+	Break    float64           `json:"break"`
+	HideGame bool              `json:"hideGame"`
+	Discord  bool              `json:"discord"`
 }
 type GameList struct {
 	Updated   string            `json:"updated"`
@@ -132,6 +134,7 @@ type GameList struct {
 	Kinds     map[string]Preset `json:"kinds"`
 	Library   []ReadyMacro      `json:"library"`
 	Community bool              `json:"community"`
+	Discord   string            `json:"discord"` // RoGrind's Discord app, for showing your game there
 }
 
 // detection is what game detection can see, for the report in Settings.
@@ -143,6 +146,9 @@ type detection struct {
 }
 
 type app struct {
+	soc      social
+	heads    map[int64]string
+	mini     bool // the window is small, at the side
 	seen     detection
 	mu       sync.Mutex
 	d        Data
@@ -373,6 +379,9 @@ func (a *app) macroEnded(name string) func(string, int64) {
 		panicKey(false)
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		if !a.rec.active() {
+			a.small(false, false)
+		}
 		if presses > 0 {
 			a.d.Stats.Runs++
 			a.d.Stats.Presses += presses
@@ -421,11 +430,25 @@ func (a *app) startMacro(id string) error {
 	return errors.New("Pick a macro for F6 first")
 }
 
+// small shrinks RoGrind's window to the side of the screen, or puts it back. a.mu must be held.
+func (a *app) small(on, focus bool) {
+	if on != a.mini || focus {
+		a.mini = on
+		go miniWindow(on, a.d.Pin, focus)
+	}
+}
+
 func (a *app) hotkey(k string) {
 	if k == "window" {
 		a.mu.Lock()
-		pin := a.d.Pin
+		pin, mini := a.d.Pin, a.mini
+		a.small(false, false)
 		a.mu.Unlock()
+		if mini {
+			time.Sleep(100 * time.Millisecond)
+			showWindow(a.url(), pin)
+			return
+		}
 		toggleWindow(a.url(), pin)
 		return
 	}
@@ -467,6 +490,7 @@ func (a *app) record(on, play bool) error {
 			return nil
 		}
 		began := a.rec.begin()
+		a.small(true, true)
 		recordHooks(true)
 		time.AfterFunc(recMost, func() {
 			a.mu.Lock()
@@ -482,6 +506,12 @@ func (a *app) record(on, play bool) error {
 	}
 	recordHooks(false)
 	steps := a.rec.finish()
+	saved := false
+	defer func() {
+		if !play || !saved {
+			a.small(false, false)
+		}
+	}()
 	if _, e := parseMacro(steps); e != nil {
 		return errors.New("Nothing was recorded. Press keys or move inside Roblox")
 	}
@@ -510,12 +540,14 @@ func (a *app) record(on, play bool) error {
 	m := Macro{newID(), a.cur.Place, name, 0, 1, steps}
 	a.d.Macros = append(a.d.Macros, m)
 	a.d.Active = m.ID
+	saved = true
 	a.draftN++
 	a.save()
 	if play {
 		time.AfterFunc(700*time.Millisecond, func() {
 			a.mu.Lock()
 			e := a.startMacro(m.ID)
+			a.small(e == nil, e == nil)
 			a.mu.Unlock()
 			if e != nil {
 				notify("Macro saved", e.Error())
@@ -726,6 +758,7 @@ func (a *app) do(q request) error {
 		if e := a.startMacro(q.ID); e != nil {
 			return e
 		}
+		a.small(true, true)
 		a.d.Active = q.ID
 	case "macroStop":
 		a.play.halt()
@@ -733,7 +766,17 @@ func (a *app) do(q request) error {
 	case "agree":
 		a.d.AgreeAt = now
 	case "record":
-		return a.record(q.On, false)
+		if q.On && !robloxReady() {
+			return errors.New("Open Roblox and join a game first")
+		}
+		return a.record(q.On, true)
+	case "big":
+		a.small(false, false)
+		return nil
+	case "hideGame":
+		a.d.HideGame = q.On
+	case "discord":
+		a.d.Discord = q.On
 	case "open":
 		if q.Place <= 0 {
 			return errors.New("Unknown game")
@@ -840,7 +883,12 @@ func (a *app) state() map[string]any {
 	name, msg := a.play.status()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	st := map[string]any{"d": a.d, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
+	d := a.d // recordings can be long, so the page asks for the steps only when it needs them
+	d.Macros = append([]Macro{}, a.d.Macros...)
+	for i := range d.Macros {
+		d.Macros[i].Steps = ""
+	}
+	st := map[string]any{"d": d, "soc": a.soc, "mini": a.mini, "cur": a.cur, "updated": a.list.Updated, "game": a.game(a.cur.Place),
 		"playing": name, "playMsg": msg, "recording": a.rec.active(), "recAt": a.rec.since(), "draftN": a.draftN,
 		"warn": a.warn, "version": version, "now": time.Now().Unix(),
 		"list": a.list, "icons": a.icons, "seen": a.seen, "me": a.accountView(), "mk": a.mk, "picN": a.picN, "picBase": cloudURL + "/storage/v1/object/public/avatars/", "live": a.live, "since": a.since, "newTag": a.newTag, "installed": isInstalled(), "startup": startupOn(), "updating": a.updating, "stats": a.d.Stats.view(time.Now())}
@@ -892,6 +940,20 @@ func (a *app) handler() http.Handler {
 	}
 	m.HandleFunc("GET /api/state", auth(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(a.state()["raw"])
+	}))
+	m.HandleFunc("GET /api/data", auth(func(w http.ResponseWriter, r *http.Request) {
+		a.mu.Lock()
+		b, _ := json.Marshal(a.d)
+		a.mu.Unlock()
+		w.Write(b)
+	}))
+	m.HandleFunc("GET /api/board", auth(func(w http.ResponseWriter, r *http.Request) {
+		l, e := a.leaders(r.URL.Query().Get("kind"))
+		out := map[string]any{"top": l.Top, "me": l.Me}
+		if e != nil {
+			out = map[string]any{"error": e.Error()}
+		}
+		json.NewEncoder(w).Encode(out)
 	}))
 	m.HandleFunc("GET /api/search", auth(func(w http.ResponseWriter, r *http.Request) {
 		l, e := a.search(r.URL.Query().Get("q"))
@@ -1008,6 +1070,8 @@ func main() {
 	go a.watch(local)
 	go a.tick()
 	go a.marketLoop()
+	go a.socialLoop()
+	go a.discordLoop()
 	go a.syncLoop()
 	go a.liveLoop()
 	go a.updateLoop()

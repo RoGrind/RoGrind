@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"runtime"
 	"testing"
 	"time"
@@ -38,5 +40,44 @@ func TestRawMouse(t *testing.T) {
 	}
 	if dx != 37 || dy != -12 {
 		t.Fatal(dx, dy)
+	}
+}
+
+// Opens a real RoGrind window, shrinks it to the side and puts it back.
+func TestMiniWindow(t *testing.T) {
+	pDpi.Call(^uintptr(3))
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte("<title>RoGrind</title>hi"))
+	}))
+	defer s.Close()
+	openWindow(s.URL)
+	var h uintptr
+	for i := 0; i < 100 && h == 0; i++ {
+		time.Sleep(200 * time.Millisecond)
+		h = ourWindow()
+	}
+	if h == 0 {
+		t.Skip("no browser window on this computer")
+	}
+	defer closeWindow()
+	time.Sleep(time.Second)
+	at := func() (r rect) {
+		pWinRect.Call(h, uintptr(unsafe.Pointer(&r)))
+		return
+	}
+	before := at()
+	miniWindow(true, false, true)
+	time.Sleep(500 * time.Millisecond)
+	small := at()
+	miniWindow(false, false, false)
+	time.Sleep(500 * time.Millisecond)
+	after := at()
+	t.Log(before, small, after)
+	if k := dpi(h); float64(small.R-small.L) > 420*k || float64(small.B-small.T) > 260*k || small.L <= before.L {
+		t.Error("didn't shrink", small)
+	}
+	if after != before {
+		t.Error("didn't go back", after)
 	}
 }

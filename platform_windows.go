@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -40,6 +41,10 @@ var (
 	pCursorPos     = user32.NewProc("GetCursorPos")
 	pRawReg        = user32.NewProc("RegisterRawInputDevices")
 	pRawData       = user32.NewProc("GetRawInputData")
+	pWinRect       = user32.NewProc("GetWindowRect")
+	pMonitor       = user32.NewProc("MonitorFromWindow")
+	pMonitorInfo   = user32.NewProc("GetMonitorInfoW")
+	pWinDpi        = user32.NewProc("GetDpiForWindow")
 	pGetMsg        = user32.NewProc("GetMessageW")
 	pDispatch      = user32.NewProc("DispatchMessageW")
 	pPostThread    = user32.NewProc("PostThreadMessageW")
@@ -164,6 +169,107 @@ func robloxRunning() bool {
 	return false
 }
 
+// robloxMain finds Roblox's window even when it isn't in front.
+func robloxMain() (win uintptr) {
+	eachWindow(func(h uintptr) bool {
+		if isRoblox(exeName(winPid(h))) {
+			win = h
+		}
+		return win == 0
+	})
+	return
+}
+
+func robloxReady() bool { return robloxMain() != 0 }
+
+func discordOpen(i int) (io.ReadWriteCloser, error) {
+	return os.OpenFile(fmt.Sprintf(`\\.\pipe\discord-ipc-%d`, i), os.O_RDWR, 0)
+}
+
+// ---- the small window at the side, for recording and playing macros ----
+
+const miniW, miniH = 330, 210
+
+var (
+	miniMu   sync.Mutex
+	miniOn   bool
+	miniBack rect
+)
+
+func dpi(h uintptr) float64 {
+	if d, _, _ := pWinDpi.Call(h); d > 0 {
+		return float64(d) / 96
+	}
+	return 1
+}
+
+// miniWindow shrinks RoGrind to the right side, above the game, or puts it back where it was.
+func miniWindow(on, pin, focus bool) {
+	miniMu.Lock()
+	defer miniMu.Unlock()
+	h, game := ourWindow(), robloxMain()
+	if on && h != 0 {
+		if !miniOn {
+			if m, _, _ := pIconic.Call(h); m != 0 {
+				pShow.Call(h, 4) // show without taking focus
+			}
+			pWinRect.Call(h, uintptr(unsafe.Pointer(&miniBack)))
+			pShow.Call(h, 4)
+			miniOn = true
+		}
+		near := h
+		if game != 0 {
+			near = game
+		}
+		mi := struct {
+			size       uint32
+			whole, use rect
+			flags      uint32
+		}{size: 40}
+		mon, _, _ := pMonitor.Call(near, 2)
+		pMonitorInfo.Call(mon, uintptr(unsafe.Pointer(&mi)))
+		k := dpi(near)
+		w, t := int32(miniW*k), int32(miniH*k)
+		x, y := mi.use.R-w-int32(12*k), mi.use.T+(mi.use.B-mi.use.T-t)/2
+		pSetPos.Call(h, ^uintptr(0), uintptr(x), uintptr(y), uintptr(w), uintptr(t), 0x50)
+	}
+	if on && focus && game != 0 && robloxWindow() == 0 {
+		if m, _, _ := pIconic.Call(game); m != 0 {
+			pShow.Call(game, 9)
+		}
+		// Windows only lets an app that just got input switch windows
+		device{}.Key(0x12, true)
+		pSetForeground.Call(game)
+		device{}.Key(0x12, false)
+	}
+	if !on && miniOn {
+		miniOn = false
+		if h == 0 {
+			return
+		}
+		after := ^uintptr(1)
+		if pin {
+			after = ^uintptr(0)
+		}
+		b := miniBack
+		pSetPos.Call(h, after, uintptr(b.L), uintptr(b.T), uintptr(b.R-b.L), uintptr(b.B-b.T), 0x10)
+		if g := robloxWindow(); g != 0 && !pin { // stay behind the game
+			pSetPos.Call(h, g, 0, 0, 0, 0, 0x13)
+		}
+	}
+}
+
+// grow fixes a window that was closed while it was small.
+func grow(h uintptr) {
+	miniMu.Lock()
+	defer miniMu.Unlock()
+	var r rect
+	pWinRect.Call(h, uintptr(unsafe.Pointer(&r)))
+	if k := dpi(h); !miniOn && float64(r.R-r.L) < 560*k {
+		pSetPos.Call(h, 0, 0, 0, uintptr(1120*k), uintptr(780*k), 0x16)
+	}
+}
+
 func ourWindow() (win uintptr) {
 	eachWindow(func(h uintptr) bool {
 		var t, c [64]uint16
@@ -232,6 +338,10 @@ func showWindow(url string, pin bool) {
 				openWindow(url) // the browser sometimes misses the first try
 			}
 			if h := ourWindow(); h != 0 {
+				miniMu.Lock()
+				miniOn = false
+				miniMu.Unlock()
+				grow(h)
 				topmost(h, pin)
 				brand(h)
 				return
@@ -543,6 +653,7 @@ func notify(title, text string) {
 }
 
 func quitApp() {
+	miniWindow(false, false, false)
 	closeWindow()
 	trayMu.Lock()
 	pNotify.Call(2, uintptr(unsafe.Pointer(&tray)))
