@@ -30,8 +30,8 @@ export const ROLES = [
   ['member', '👤 Member', 0, false, 0n], ['p_up', '📢 Updates', 0, false, 0n], ['p_gw', '🎁 Giveaways', 0, false, 0n], ['p_mac', '🆕 New macros', 0, false, 0n]];
 // who: all = everyone, in = members, staff. ro = read only
 export const LAYOUT = [
-  ['c_start', '📌 START HERE', 'all', [['welcome', '👋・welcome', 1], ['rules', '📜・rules', 1], ['safe', '🔒・is-it-safe', 1], ['updates', '📢・updates', 1], ['roles', '🔔・pick-roles', 1], ['link', '🔗・link-account', 1], ['gw', '🎁・giveaways', 1], ['polls', '📊・polls', 1]]],
-  ['c_chat', '💬 HANG OUT', 'in', [['general', '💬・general'], ['show', '📸・showcase'], ['bot', '🤖・bot-commands']]],
+  ['c_start', '📌 START HERE', 'all', [['welcome', '👋・welcome', 1], ['rules', '📜・rules', 1], ['safe', '🔒・is-it-safe', 1], ['updates', '📢・updates', 1], ['link', '🔗・link-account', 1], ['gw', '🎁・giveaways', 1], ['polls', '📊・polls', 1]]],
+  ['c_chat', '💬 HANG OUT', 'in', [['general', '💬・general'], ['show', '📸・showcase'], ['off', '🎲・off-topic'], ['bot', '🤖・bot-commands']]],
   ['c_mac', '⚡ MACROS', 'in', [['newmac', '🆕・new-macros', 1], ['machelp', '🧠・macro-help'], ['board', '🏆・leaderboard', 1]]],
   ['c_help', '🛠️ HELP', 'in', [['support', '🎫・support', 1], ['bugs', '🐛・bugs', 1], ['ideas', '💡・ideas', 1]]],
   ['c_voice', '🔊 VOICE', 'in', [['v1', '🎧・Hangout', 0, 2], ['v2', '🎮・Grinding 1', 0, 2], ['v3', '🎮・Grinding 2', 0, 2], ['afk', '😴・AFK', 0, 2]]],
@@ -428,7 +428,7 @@ async function cPurge(c) {
 }
 async function cSlow(c) { await c.api('PATCH', '/channels/' + c.i.channel_id, { rate_limit_per_user: c.o.seconds }, c.user.username); await log(c, `🐌 <@${c.user.id}> set slow mode to ${c.o.seconds}s in <#${c.i.channel_id}>`); return card(null, c.o.seconds ? `🐌 One message every ${c.o.seconds} seconds.` : 'Slow mode is off.'); }
 async function setLock(c, id, on) {
-  const x = await c.api('GET', '/channels/' + id), m = ch(c, 'member'), o = x.permission_overwrites.find(p => p.id === m) || { allow: '0', deny: '0' };
+  const x = await c.api('GET', '/channels/' + id), m = c.g.id, o = x.permission_overwrites.find(p => p.id === m) || { allow: '0', deny: '0' };
   const deny = BigInt(o.deny), allow = BigInt(o.allow) & ~P.SEND;
   await c.api('PUT', `/channels/${id}/permissions/${m}`, { type: 0, allow: allow.toString(), deny: (on ? deny | P.SEND : deny & ~P.SEND).toString() }, c.user.username);
 }
@@ -535,7 +535,33 @@ function overs(c, kind, ro, staffTalk) {
   const mod = { id: R.mod, type: 0, allow: (v | P.SEND).toString(), deny: '0' };
   if (kind === 'staff') return [{ id: c.g.id, type: 0, allow: '0', deny: P.VIEW.toString() }, mod, me];
   if (kind === 'all') return [{ id: c.g.id, type: 0, allow: (P.VIEW | P.HISTORY).toString(), deny: ro ? P.SEND.toString() : '0' }, me];
-  return [{ id: c.g.id, type: 0, allow: '0', deny: P.VIEW.toString() }, { id: R.member, type: 0, allow: v.toString(), deny: ro ? P.SEND.toString() : '0' }, ...(staffTalk ? [mod] : []), me];
+  return [{ id: c.g.id, type: 0, allow: v.toString(), deny: ro ? P.SEND.toString() : '0' }, ...(staffTalk ? [mod] : []), me];
+}
+
+// the messages that stay in each channel
+function posts(c) {
+  return {
+    welcome: card(`${E(c, 'rogrind')} Welcome to RoGrind!`, `The free Windows app that makes grinding on Roblox easier.\n\n🔗 **Connect your account** in ${inCh(c, 'link')}\n🔒 **Is it safe?** See the proof in ${inCh(c, 'safe')}\n💬 **Say hi** in ${inCh(c, 'general')}\n🎫 **Need help?** Go to ${inCh(c, 'support')}\n🔔 **Change your pings** in <id:customize>`, { thumb: RAW + 'logo.png', rows: [getRow()] }),
+    rules: card('📜 Rules', RULES, { rows: [] }),
+    safe: safeCard(c),
+    link: card('🔗 Connect your RoGrind account', `**1.** Open RoGrind and go to **Settings, Account**\n**2.** Press **Connect Discord** to get a code\n**3.** Press the button below and type it in\n\n**You get:**\n${E(c, 'rlevel')} A role for your level: ${LEVELS.map(x => x[1]).join(', ')}\n${E(c, 'rcoin')} 25 free coins a day with **/daily**\n${E(c, 'rgift')} Into coin giveaways\n\n🔒 We'll never ask for your password.`, { rows: [row(btn('Type my code', 'link', 3, '🔗'), url('Get RoGrind', GET, '📥'))] }),
+    support: card('🎫 Need help?', 'Press the button to talk to staff in private. Only you and staff can see it.', { rows: [row(btn('Open a ticket', 'ticket', 1, '🎫'))] }),
+    ideas: card('💡 Ideas', 'Type **/suggest** in ' + inCh(c, 'bot') + ' to send an idea. Vote with 👍 and 👎.', { color: GOLD }),
+    bugs: card('🐛 Bugs', 'Type **/bug** in ' + inCh(c, 'bot') + ' to tell us what broke.', { color: RED }),
+    modchat: card('🛡️ Staff guide', `**Commands:** type **/help** to see them all\n**3 warnings** is an hour timeout, and **5** is a day\n**Everything** gets written in ${inCh(c, 'modlog')}\n**Tickets** show up at the bottom of the list\n**Never** ask anyone for a password or personal info`, { color: BLUE }),
+  };
+}
+
+// Discord's own welcome steps: questions for new people and a rules screen. Needs Community turned on.
+async function onboarding(c) {
+  const open = LAYOUT.filter(x => x[2] !== 'staff').flatMap(x => x[3]).filter(x => ch(c, x[0])), id = n => String((BigInt(Date.now() - 1420070400000) << 22n) + BigInt(n));
+  const o = (title, description, emoji_name, role_ids, channel_ids) => ({ title, description, emoji_name, role_ids: role_ids.map(k => ch(c, k)), channel_ids: channel_ids.map(k => ch(c, k)) });
+  const ask = (n, title, options) => ({ id: id(n), type: 0, title, options, single_select: false, required: false, in_onboarding: true });
+  const body = { enabled: true, mode: 0, default_channel_ids: open.filter(x => !x[3]).map(x => ch(c, x[0])), prompts: [
+    ask(1, 'What do you want pings for?', [o('Updates', 'When RoGrind gets something new', '📢', ['p_up'], []), o('Giveaways', 'When you can win stuff', '🎁', ['p_gw'], []), o('New macros', 'When someone posts one', '🆕', ['p_mac'], [])]),
+    ask(2, 'What are you here for?', [o('Macros', 'Find them, make them, share them', '⚡', [], ['newmac', 'machelp']), o('Competing', 'Climb the leaderboards', '🏆', [], ['board']), o('Hanging out', 'Chat and meet people', '💬', [], ['general', 'off']), o('Getting help', 'Talk to staff', '🎫', [], ['support'])])] };
+  await c.api('PUT', `/guilds/${c.g.id}/onboarding`, body);
+  await c.api('PATCH', `/guilds/${c.g.id}/member-verification`, { enabled: true, description: 'Welcome to RoGrind!', form_fields: [{ field_type: 'TERMS', label: 'Read and agree to the server rules', required: true, values: RULES.split('\n').filter(x => /^\*\*\d/.test(x)).map(x => x.replace(/\*\*/g, '').replace(/^\d\. /, '')) }] });
 }
 
 export async function cSetup(c) {
@@ -595,15 +621,8 @@ export async function cSetup(c) {
       if (c.g.posts[k]) try { await c.api('PATCH', `/channels/${id}/messages/${c.g.posts[k]}`, m); return; } catch (e) { if (e.status !== 404) throw e; }
       c.g.posts[k] = (await c.api('POST', `/channels/${id}/messages`, m)).id; await keep();
     });
-    await put('welcome', card(`${E(c, 'rogrind')} Welcome to RoGrind!`, `The free Windows app that makes grinding on Roblox easier.\n\n📜 **Read the rules** in ${inCh(c, 'rules')} to get in\n🔗 **Connect your account** in ${inCh(c, 'link')}\n🔔 **Pick your pings** in ${inCh(c, 'roles')}\n🎫 **Need help?** Go to ${inCh(c, 'support')}`, { thumb: RAW + 'logo.png', rows: [getRow()] }));
-    await put('rules', card('📜 Rules', RULES, { rows: [row(btn('I agree, let me in', 'agree', 3, '✅'))] }));
-    await put('safe', safeCard(c));
-    await put('roles', card('🔔 Pick your pings', '📢 **Updates:** when RoGrind gets something new\n🎁 **Giveaways:** when you can win stuff\n🆕 **New macros:** when someone posts one\n\nPress one to get it. Press it again to remove it.', { rows: [row(btn('Updates', 'role:p_up', 2, '📢'), btn('Giveaways', 'role:p_gw', 2, '🎁'), btn('New macros', 'role:p_mac', 2, '🆕'))] }));
-    await put('link', card('🔗 Connect your RoGrind account', `**1.** Open RoGrind and go to **Settings, Account**\n**2.** Press **Connect Discord** to get a code\n**3.** Press the button below and type it in\n\n**You get:**\n${E(c, 'rlevel')} A role for your level: ${LEVELS.map(x => x[1]).join(', ')}\n${E(c, 'rcoin')} 25 free coins a day with **/daily**\n${E(c, 'rgift')} Into coin giveaways\n\n🔒 We'll never ask for your password.`, { rows: [row(btn('Type my code', 'link', 3, '🔗'), url('Get RoGrind', GET, '📥'))] }));
-    await put('support', card('🎫 Need help?', 'Press the button to talk to staff in private. Only you and staff can see it.', { rows: [row(btn('Open a ticket', 'ticket', 1, '🎫'))] }));
-    await put('ideas', card('💡 Ideas', 'Type **/suggest** to send an idea. Vote with 👍 and 👎.', { color: GOLD }));
-    await put('bugs', card('🐛 Bugs', 'Type **/bug** to tell us what broke.', { color: RED }));
-    await put('modchat', card('🛡️ Staff guide', `**Commands:** type **/help** to see them all\n**3 warnings** is an hour timeout, and **5** is a day\n**Everything** gets written in ${inCh(c, 'modlog')}\n**Tickets** show up at the bottom of the list\n**Never** ask anyone for a password or personal info`, { color: BLUE }));
+    for (const [k, m] of Object.entries(posts(c))) await put(k, m);
+    if (g0.features?.includes('COMMUNITY')) await tryIt('Onboarding', () => onboarding(c));
     await tryIt('Leaderboard', () => liveBoard(c));
     await tryIt('Invite link', async () => { if (!c.g.invite) c.g.invite = 'https://discord.gg/' + (await c.api('POST', `/channels/${c.g.ids.welcome}/invites`, { max_age: 0, max_uses: 0, unique: true })).code; });
     await keep();
@@ -642,17 +661,25 @@ export async function tick(c) {
   if (done !== ver) { await boot(c); await c.set('boot', ver); }
   c.g = await c.get('guild'); if (!c.g?.ids?.general) return;
   const s = await c.get('tick') || {}, ok = async (what, fn) => { try { await fn(); } catch (e) { await c.set('error', { at: new Date().toISOString(), e: what + ': ' + String(e.message).slice(0, 400) }); } };
-  // put channels where the list above says, once each time it changes. They keep who can see them.
-  await ok('order', async () => {
-    if (s.order === 2) return;
-    const [k, , kind, list] = LAYOUT[0], at = await c.api('GET', `/guilds/${c.g.id}/channels`);
-    for (const [x, name, ro] of list) {
-      if (!ch(c, x)) { c.g.ids[x] = (at.find(y => y.parent_id === ch(c, k) && y.name === name) || await c.api('POST', `/guilds/${c.g.id}/channels`, { name, type: 0, parent_id: ch(c, k), permission_overwrites: overs(c, kind, !!ro) })).id; await c.set('guild', c.g); }
-      else if (at.find(y => y.id === ch(c, x))?.parent_id !== ch(c, k)) await c.api('PATCH', '/channels/' + ch(c, x), { parent_id: ch(c, k) });
+  // one-time changes to the server
+  if (s.order !== 3) await ok('order', async () => {
+    const at = await c.api('GET', `/guilds/${c.g.id}/channels`), bad = [], go = async (n, fn) => { try { await fn(); } catch (e) { bad.push(n + ': ' + e.message); } };
+    for (const [k, , kind, list] of LAYOUT) {
+      if (kind === 'in') await go(k, () => c.api('PATCH', '/channels/' + ch(c, k), { permission_overwrites: overs(c, kind, false) }));
+      for (const [x, name, ro, type = 0] of list) await go(x, async () => {
+        const po = overs(c, kind === 'staff' ? kind : 'in', !!ro, !!ro && (kind === 'in' || x === 'gw' || x === 'polls'));
+        if (!ch(c, x)) { c.g.ids[x] = (at.find(y => y.parent_id === ch(c, k) && y.name === name) || await c.api('POST', `/guilds/${c.g.id}/channels`, { name, type, parent_id: ch(c, k), permission_overwrites: po })).id; await c.set('guild', c.g); }
+        else if (kind === 'in' || x === 'gw' || x === 'polls') await c.api('PATCH', '/channels/' + ch(c, x), { permission_overwrites: po });
+      });
     }
-    if (!c.g.posts.safe) { c.g.posts.safe = (await c.api('POST', `/channels/${ch(c, 'safe')}/messages`, safeCard(c))).id; await c.set('guild', c.g); }
-    await c.api('PATCH', `/guilds/${c.g.id}/channels`, list.map(([x], position) => ({ id: ch(c, x), position })));
-    s.order = 2;
+    if (ch(c, 'roles')) await go('hide pick-roles', () => c.api('PATCH', '/channels/' + ch(c, 'roles'), { parent_id: ch(c, 'c_staff'), permission_overwrites: overs(c, 'staff') }));
+    await go('announcements', () => c.api('PATCH', '/channels/' + ch(c, 'updates'), { type: 5 }));
+    await go('join messages', () => c.api('PATCH', '/guilds/' + c.g.id, { system_channel_id: ch(c, 'general'), system_channel_flags: 4 }));
+    for (const [k, m] of Object.entries(posts(c))) if (c.g.posts[k]) await go('post ' + k, () => c.api('PATCH', `/channels/${ch(c, k)}/messages/${c.g.posts[k]}`, m));
+    await go('order', () => c.api('PATCH', `/guilds/${c.g.id}/channels`, LAYOUT[1][3].map(([x], position) => ({ id: ch(c, x), position }))));
+    await go('onboarding', () => onboarding(c));
+    await c.set('migrated', bad);
+    s.order = 3;
   });
   await ok('macros', async () => {
     const l = await c.rpc('bot_macros', { q: '', after: s.macro || 0 });
