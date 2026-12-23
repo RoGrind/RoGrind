@@ -587,7 +587,7 @@ export async function tick(c) {
   if (await c.get('lxboot') !== ver) { await boot(c); await c.set('lxboot', ver); }
   const job = await c.get('lxsetup');
   if (job?.guild) {
-    await c.set('lxsetup', null);
+    await c.set('lxsetup', {});
     const g = await c.api('GET', '/guilds/' + job.guild);
     const out = await cSetup({ ...c, i: { guild_id: job.guild }, user: { id: g.owner_id }, edit: async () => 0 }).catch(e => ({ embeds: [{ description: 'Failed: ' + e.message }] }));
     await c.set('lxsetupresult', { at: new Date().toISOString(), text: out.embeds?.[0]?.description || '' });
