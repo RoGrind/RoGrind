@@ -25,7 +25,7 @@ let LOGO_URL = '';
 
 const MODPERMS = P.KICK | P.BAN | P.MODERATE | P.MESSAGES | P.CHANNELS | P.NICKS | P.THREADS;
 // top role first
-export const ROLES = [['owner', '👑 Owner', 0xffffff, true, 0n], ['mod', '🛡️ Mod', BLUE, true, MODPERMS], ['creator', '🎥 Content Creator', 0xff6f8f, true, 0n], ['partner', '🤝 Partner', 0x9b8cff, true, 0n],
+export const ROLES = [['owner', '👑 Owner', 0xffffff, true, 0n], ['mod', '🛡️ Mod', BLUE, true, MODPERMS], ['creator', '🎥 Content Creator', 0xff6f8f, true, 0n], ['partner', '🤝 Partner', 0x9b8cff, true, 0n], ['bots', '🤖 Bots', 0x5c6b80, true, 0n],
   ['r_test', '🧪 Playtester', 0x9bc2ff, false, 0n], ['r_news', '📰 Game news', 0, false, 0n], ['r_gw', '🎁 Giveaways', 0, false, 0n]];
 // [key, category, [channel key, name, who: read | talk | staff | creator, type 0 text / 2 voice / 5 announcements]]
 export const LAYOUT = [
@@ -33,9 +33,9 @@ export const LAYOUT = [
   ['c_chat', '💬 CHAT', [['general', '💬・general', 'talk'], ['media', '📸・media', 'talk'], ['cmds', '🤖・commands', 'talk']]],
   ['c_games', '🎮 LUMEX GAMES', [['games', '🎮・games', 'read'], ['wrng', '⚔️・weapon-rng', 'read'], ['test', '🧪・playtesting', 'read'], ['bugs', '🐛・bug-reports', 'read']]],
   ['c_com', '🧰 COMMUNITY', [['ideas', '💡・ideas', 'read'], ['gw', '🎁・giveaways', 'read'], ['polls', '📊・polls', 'read'], ['support', '🎫・support', 'read']]],
-  ['c_content', '🎬 CONTENT', [['partners', '🤝・partnerships', 'read'], ['crules', '📜・creator-rules', 'read'], ['cchat', '🎥・creator-chat', 'creator']]],
+  ['c_content', '🎬 CONTENT', [['partners', '🤝・partnerships', 'read'], ['crules', '📜・creator-rules', 'read'], ['videos', '🎬・videos', 'creatorpost'], ['cchat', '🎥・creator-chat', 'creator']]],
   ['c_voice', '🎧 VOICE', [['v1', '🎧・Hangout', 'talk', 2], ['v2', '🎮・Gaming', 'talk', 2], ['v3', '🎥・Creators', 'creator', 2]]],
-  ['c_staff', '🔒 STAFF', [['staff', '🛡️・staff-chat', 'staff'], ['modlog', '📋・mod-log', 'staffread']]],
+  ['c_staff', '🔒 STAFF', [['sann', '📢・staff-announcements', 'staffread'], ['staff', '🛡️・staff-chat', 'staff'], ['modlog', '📋・mod-log', 'staffread']]],
   ['c_tick', '🎫 TICKETS', []]];
 const catKind = l => l.length && l.every(x => x[2].startsWith('staff')) ? 'staffread' : '';
 
@@ -453,6 +453,7 @@ function posts(c) {
     support: card('🎫 Need help?', 'Press the button to talk to staff in private. Use it for help, reports, partnerships and creator roles.', { rows: [row(btn('Open a ticket', 'ticket', 1, '🎫'))] }),
     partners: card('🤝 Partnerships', 'Want to partner with Lumex? Open a ticket in ' + inCh(c, 'support') + ' with your server or group link and how many members you have.\n\nOur partners show up here.'),
     crules: card('🎥 Content creators', CREATOR_RULES, { color: 0xff6f8f, rows: [row(btn('Apply with a ticket', 'ticket', 1, '🎫'))] }),
+    videos: card('🎬 Videos', 'Our content creators post their Lumex videos here. Want to post too? Read ' + inCh(c, 'crules') + '.', { color: 0xff6f8f }),
     staff: card('🛡️ Staff guide', `Type **/help** to see every command. **3 warnings** is an hour timeout, and **5** is a day. Everything gets written in ${inCh(c, 'modlog')}. Give creators their role with **/creator**.`),
   };
 }
@@ -461,7 +462,9 @@ function posts(c) {
 function overs(c, kind) {
   const v = P.VIEW | P.HISTORY | P.CONNECT, say = P.SEND | P.THREADSEND | P.SPEAK, me = { id: c.env.app, type: 1, allow: (v | P.SEND | P.EMBED | P.FILES | P.MESSAGES | P.CHANNELS).toString(), deny: '0' };
   const mod = { id: ch(c, 'mod'), type: 0, allow: (v | say | P.FILES | P.EMBED).toString(), deny: '0' }, all = c.g.id;
-  if (kind === 'staff' || kind === 'staffread') return [{ id: all, type: 0, allow: '0', deny: P.VIEW.toString() }, mod, me];
+  if (kind === 'staff') return [{ id: all, type: 0, allow: '0', deny: P.VIEW.toString() }, mod, me];
+  if (kind === 'staffread') return [{ id: all, type: 0, allow: '0', deny: P.VIEW.toString() }, { ...mod, allow: v.toString(), deny: say.toString() }, me];
+  if (kind === 'creatorpost') return [{ id: all, type: 0, allow: v.toString(), deny: say.toString() }, { id: ch(c, 'creator'), type: 0, allow: (say | P.FILES | P.EMBED).toString(), deny: '0' }, mod, me];
   if (kind === 'creator') return [{ id: all, type: 0, allow: '0', deny: P.VIEW.toString() }, { id: ch(c, 'creator'), type: 0, allow: (v | say | P.FILES | P.EMBED).toString(), deny: '0' }, mod, me];
   if (kind === 'talk') return [{ id: all, type: 0, allow: v.toString(), deny: '0' }, me];
   return [{ id: all, type: 0, allow: v.toString(), deny: say.toString() }, mod, me];
@@ -481,6 +484,7 @@ export async function cSetup(c) {
     if (r) c.g.ids[k] = r.id; else { c.g.ids[k] = (await c.api('POST', `/guilds/${gid}/roles`, { name, color, hoist, permissions: perms.toString(), mentionable: false })).id; made.push(name); await keep(); }
   }
   await tryIt('Your owner role', () => c.api('PUT', `/guilds/${gid}/members/${c.user.id}/roles/${c.g.ids.owner}`));
+  await tryIt('Bots role (turn on Server Members Intent)', () => tagBots(c));
   await tryIt('Role order', async () => {
     const now = await c.api('GET', `/guilds/${gid}/roles`), top = now.find(x => x.tags?.bot_id === c.env.app)?.position || ROLES.length + 1;
     await c.api('PATCH', `/guilds/${gid}/roles`, ROLES.map(([k], n) => ({ id: c.g.ids[k], position: Math.max(1, Math.min(top - 1, ROLES.length) - n) })));
@@ -542,6 +546,16 @@ export async function boot(c) {
   }
 }
 
+async function tagBots(c) {
+  const r = ch(c, 'bots'); if (!r) return;
+  let after = '0';
+  for (let n = 0; n < 10; n++) {
+    const list = await c.api('GET', `/guilds/${c.g.id}/members?limit=1000&after=${after}`);
+    if (!Array.isArray(list)) return;
+    for (const m of list) if (m.user?.bot && !m.roles.includes(r)) await c.api('PUT', `/guilds/${c.g.id}/members/${m.user.id}/roles/${r}`).catch(() => 0);
+    if (list.length < 1000) break; after = list.at(-1).user.id;
+  }
+}
 export async function tick(c) {
   LOGO_URL ||= c.env.url + '/storage/v1/object/public/brand/lumex.png';
   const ver = JSON.stringify(commandList()).length + ':' + c.env.version;
@@ -557,6 +571,7 @@ export async function tick(c) {
       if (t.message) await c.api('PATCH', `/channels/${t.channel}/messages/${t.message}`, ptCard({ ...t, started: true }, who.length)).catch(() => 0);
     }
   });
+  await ok('bots role', () => tagBots(c));
   await ok('games', async () => {
     if (Date.now() - (s.gamesAt || 0) < 55 * 6e4) return;
     s.gamesAt = Date.now(); await refresh(c);
