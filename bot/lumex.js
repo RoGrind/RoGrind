@@ -27,9 +27,9 @@ const MODPERMS = P.KICK | P.BAN | P.MODERATE | P.MESSAGES | P.CHANNELS | P.NICKS
 export const ROLES = [['mod', '🛡️ Mod', BLUE, true, MODPERMS], ['r_test', '🧪 Playtester', 0x9bc2ff, false, 0n], ['r_news', '📰 Game news', 0, false, 0n], ['r_gw', '🎁 Giveaways', 0, false, 0n]];
 // [key, name, who can see it: all | staff, [channel key, name, voice?]]. Everything here is read-only, people use buttons and commands.
 export const LAYOUT = [
-  ['c_games', '🎮 LUMEX GAMES', 'all', [['games', '🎮・games'], ['news', '📰・game-news'], ['test', '🧪・playtesting'], ['bugs', '🐛・bug-reports']]],
+  ['c_games', '🎮 LUMEX GAMES', 'all', [['games', '🎮・games'], ['test', '🧪・playtesting'], ['bugs', '🐛・bug-reports']]],
   ['c_com', '🧰 COMMUNITY', 'all', [['ideas', '💡・ideas'], ['gw', '🎁・giveaways'], ['polls', '📊・polls'], ['support', '🎫・support']]],
-  ['c_staff', '🔒 STAFF', 'staff', [['modlog', '📋・mod-log']]],
+  ['c_staff', '🔒 STAFF', 'staff', [['staff', '🛡️・staff-chat', 'talk'], ['modlog', '📋・mod-log']]],
   ['c_tick', '🎫 TICKETS', 'staff', []]];
 
 // ---- commands ----
@@ -69,6 +69,7 @@ export const CMD = {
   poll: ['mod', 'Start a poll', [opt('question', 'The question', STR, { max_length: 300 }), opt('answers', 'Split them with commas', STR, { max_length: 500 }), opt('hours', 'How long (normally 24)', INT, { ...may, min_value: 1, max_value: 168 })], cPoll, { priv: 1, perm: P.MESSAGES }],
 
   setup: ['owner', 'Build or fix the bot\'s channels and roles', [], cSetup, { priv: 1, perm: 'owner' }],
+  gamechannel: ['owner', 'Pick where updates for a game get posted', [gameOpt(), opt('channel', 'The channel for its updates', CHAN, { channel_types: [0, 5] })], cGameCh, { priv: 1, perm: 'owner' }],
   addgame: ['owner', 'Add a game to the games channel', [opt('link', 'The Roblox game link', STR, { max_length: 200 })], cAddGame, { priv: 1, perm: 'owner' }],
   removegame: ['owner', 'Take a game off the games channel', [gameOpt()], cRemoveGame, { priv: 1, perm: 'owner' }],
   newgame: ['owner', 'Show off a new game and post its launch', [gameOpt(), opt('ping', 'Ping people who want game news?', STR, { ...may, ...pick(['yes', 'Yes'], ['no', 'No']) })], cNewGame, { priv: 1, perm: 'owner' }],
@@ -217,6 +218,7 @@ async function log(c, text, color = BLUE) { if (ch(c, 'modlog')) await c.api('PO
 const limit = async (c, k, n) => { if (await c.rpc('hit_limit', { k: `lx:${k}:${c.user.id}`, most: n })) throw new Oops("You're doing that too much. Try again later."); };
 const clean = async (c, t) => { if (await c.rpc('bad_text', { t })) throw new Oops('Keep it clean, with no links or contact info.'); };
 const play = g => `https://www.roblox.com/games/${g.place}`;
+const newsCh = (c, g) => c.g.gameCh?.[g.u] || ch(c, 'games');
 
 // ---- games, straight from Roblox ----
 
@@ -295,6 +297,11 @@ async function cAddGame(c) {
   const n = await refresh(c), g = n.list.find(x => x.u === j.universeId);
   return card(null, g ? `Added **${esc(g.name)}** to ${inCh(c, 'games')}. Use **/newgame** to show it off.` : 'Added it, but Roblox is slow right now. It shows up within the hour.');
 }
+async function cGameCh(c) {
+  const g = await findGame(c, c.o.game);
+  c.g.gameCh = { ...c.g.gameCh, [g.u]: c.o.channel }; await c.set(KEY, c.g);
+  return card(null, `Updates for **${esc(g.name)}** go in <#${c.o.channel}> now.`);
+}
 async function cRemoveGame(c) {
   const g = await findGame(c, c.o.game), st = await c.get('lxgames');
   st.extra = st.extra.filter(x => x !== g.u); st.hidden = [...new Set([...st.hidden, g.u])]; if (st.featured === g.u) st.featured = null;
@@ -306,15 +313,16 @@ async function cNewGame(c) {
   st.featured = g.u; await c.set('lxgames', st); const n = await refresh(c), x = n.list.find(y => y.u === g.u) || g;
   const m = gameCard(x, n, { long: 1 });
   m.embeds[0].title = '🆕 OUT NOW: ' + cut(x.name, 200); m.embeds[0].footer.text = 'lumex. studios';
-  await c.api('POST', `/channels/${ch(c, 'news')}/messages`, { ...m, content: ping ? `<@&${r}>` : undefined, allowed_mentions: { roles: ping ? [r] : [] } });
-  return card(null, `🆕 **${esc(x.name)}** is at the top of ${inCh(c, 'games')}, and the launch post is in ${inCh(c, 'news')}.`);
+  const to = c.g.gameCh?.[x.u];
+  if (to) await c.api('POST', `/channels/${to}/messages`, { ...m, content: ping ? `<@&${r}>` : undefined, allowed_mentions: { roles: ping ? [r] : [] } });
+  return card(null, `🆕 **${esc(x.name)}** is at the top of ${inCh(c, 'games')}.${to ? ` The launch post is in <#${to}>.` : ' Use **/gamechannel** to give it its own updates channel.'}`);
 }
 async function doUpdate(c, u, ping) {
   const g = await findGame(c, u), r = ch(c, 'r_news');
-  await c.api('POST', `/channels/${ch(c, 'news')}/messages`, { content: ping ? `<@&${r}>` : undefined, allowed_mentions: { roles: ping ? [r] : [] },
+  await c.api('POST', `/channels/${newsCh(c, g)}/messages`, { content: ping ? `<@&${r}>` : undefined, allowed_mentions: { roles: ping ? [r] : [] },
     embeds: [{ author: { name: g.name, icon_url: g.icon }, title: '🛠️ ' + cut(c.v.title, 200), url: play(g), description: cut(c.v.text, 3500), color: BLUE, image: g.thumb ? { url: g.thumb } : undefined, footer: { text: 'lumex. studios', icon_url: LOGO_URL } }],
     components: [row(url('Play now', play(g), '▶️'))] });
-  return card(null, `Posted in ${inCh(c, 'news')}.`);
+  return card(null, `Posted in <#${newsCh(c, g)}>.`);
 }
 
 // ---- playtests ----
@@ -384,7 +392,7 @@ async function cServer(c) {
   return card(g.name, null, { thumb: LOGO_URL, fields: [['👥 Members', num(g.approximate_member_count)], ['🟢 Online', num(g.approximate_presence_count)], ['🎮 Games', num(l.length)], ['🕹️ Playing our games now', num(l.reduce((a, x) => a + x.playing, 0))], ['👀 Total visits', short(l.reduce((a, x) => a + x.visits, 0))]].map(([name, value]) => ({ name, value, inline: true })) });
 }
 async function doAnnounce(c, ping, where) {
-  const id = /^\d+$/.test(where || '') ? where : ch(c, 'news'), r = ch(c, 'r_news');
+  const id = /^\d+$/.test(where || '') ? where : ch(c, 'games'), r = ch(c, 'r_news');
   const content = ping === 'everyone' ? '@everyone' : ping === 'news' ? `<@&${r}>` : undefined;
   await c.api('POST', `/channels/${id}/messages`, { ...card('📢 ' + c.v.title, c.v.text), content, allowed_mentions: ping === 'everyone' ? { parse: ['everyone'] } : { roles: ping === 'news' ? [r] : [] } });
   return card(null, `Posted in <#${id}>.`);
@@ -393,9 +401,9 @@ async function cMod(c, on) { await c.api(on ? 'PUT' : 'DELETE', `/guilds/${c.g.i
 
 // ---- building ----
 
-function overs(c, kind) {
+function overs(c, kind, talk) {
   const me = { id: c.env.app, type: 1, allow: (P.VIEW | P.SEND | P.EMBED | P.FILES | P.HISTORY | P.MESSAGES | P.CHANNELS).toString(), deny: '0' };
-  const mod = { id: ch(c, 'mod'), type: 0, allow: (P.VIEW | P.HISTORY | P.SEND).toString(), deny: '0' };
+  const mod = { id: ch(c, 'mod'), type: 0, allow: (P.VIEW | P.HISTORY | P.SEND | (talk ? P.FILES | P.EMBED : 0n)).toString(), deny: '0' };
   if (kind === 'staff') return [{ id: c.g.id, type: 0, allow: '0', deny: P.VIEW.toString() }, mod, me];
   return [{ id: c.g.id, type: 0, allow: (P.VIEW | P.HISTORY).toString(), deny: (P.SEND | P.THREADSEND).toString() }, me];
 }
@@ -418,10 +426,10 @@ export async function cSetup(c) {
     const cat = chans.find(x => x.id === c.g.ids[k]) || chans.find(x => x.type === 4 && x.name === name) || await c.api('POST', `/guilds/${gid}/channels`, { name, type: 4, permission_overwrites: overs(c, kind) });
     if (!chans.includes(cat)) made.push(name);
     c.g.ids[k] = cat.id;
-    for (const [ck, cn] of list) {
+    for (const [ck, cn, talk] of list) {
       const x = chans.find(y => y.id === c.g.ids[ck]) || chans.find(y => y.type === 0 && y.name === cn);
       if (x) { c.g.ids[ck] = x.id; continue; }
-      c.g.ids[ck] = (await c.api('POST', `/guilds/${gid}/channels`, { name: cn, type: 0, parent_id: cat.id, permission_overwrites: overs(c, kind) })).id;
+      c.g.ids[ck] = (await c.api('POST', `/guilds/${gid}/channels`, { name: cn, type: 0, parent_id: cat.id, permission_overwrites: overs(c, kind, talk) })).id;
       made.push('#' + cn); await keep();
     }
   }
@@ -437,7 +445,6 @@ export async function cSetup(c) {
   await put('test', card('🧪 Playtesting', 'Help us test new games and updates before anyone else.\n\nGet the **Playtester** role, and we\'ll ping you when a test starts.', { rows: [row(btn('Become a playtester', 'role:r_test', 1, '🧪'))] }));
   await put('bugs', card('🐛 Bug reports', 'Found something broken? Press **Report a bug** on the game in ' + inCh(c, 'games') + ', or type **/bug**.', { color: RED }));
   await put('ideas', card('💡 Ideas', 'Type **/suggest** to send an idea. Vote with 👍 and 👎.', { color: GOLD }));
-  await put('news', card('📰 Game news', 'Launches and updates for Lumex games show up here.', { rows: [roleRow()] }));
   await tryIt('Invite link', async () => { if (!c.g.invite) { const sys = g0.rules_channel_id || g0.system_channel_id || ch(c, 'games'); c.g.invite = 'https://discord.gg/' + (await c.api('POST', `/channels/${sys}/invites`, { max_age: 0, max_uses: 0, unique: false })).code; } });
   await keep();
   const n = ((await c.get('lxgames'))?.list || []).length;
