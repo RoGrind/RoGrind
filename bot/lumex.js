@@ -10,7 +10,7 @@ const KEY = 'lx', TICKKEY = 'lxtick';
 class Oops extends Error {}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const bit = n => 1n << BigInt(n);
-const P = { KICK: bit(1), BAN: bit(2), CHANNELS: bit(4), GUILD: bit(5), VIEW: bit(10), SEND: bit(11), MESSAGES: bit(13), EMBED: bit(14), FILES: bit(15), HISTORY: bit(16), CONNECT: bit(20), SPEAK: bit(21), NICKS: bit(27), ROLES: bit(28), COMMANDS: bit(31), THREADS: bit(34), THREADSEND: bit(38), MODERATE: bit(40) };
+const P = { KICK: bit(1), BAN: bit(2), CHANNELS: bit(4), GUILD: bit(5), VIEW: bit(10), SEND: bit(11), MESSAGES: bit(13), EMBED: bit(14), FILES: bit(15), HISTORY: bit(16), CONNECT: bit(20), SPEAK: bit(21), NICKS: bit(27), ROLES: bit(28), MANAGE_ROLES: bit(28), COMMANDS: bit(31), THREADS: bit(34), THREADSEND: bit(38), MODERATE: bit(40) };
 export const INVITE_PERMS = [0, 1, 2, 4, 5, 6, 10, 11, 13, 14, 15, 16, 18, 20, 21, 27, 28, 30, 31, 34, 35, 38, 40, 43, 49].map(bit).reduce((a, b) => a | b).toString();
 
 const esc = s => String(s ?? '').replace(/[\\`*_~|>#\[\]()<@]/g, '\\$&');
@@ -24,13 +24,20 @@ let LOGO_URL = '';
 // ---- the server's layout. /setup makes what's missing and reuses channels and roles with these exact names ----
 
 const MODPERMS = P.KICK | P.BAN | P.MODERATE | P.MESSAGES | P.CHANNELS | P.NICKS | P.THREADS;
-export const ROLES = [['mod', '🛡️ Mod', BLUE, true, MODPERMS], ['r_test', '🧪 Playtester', 0x9bc2ff, false, 0n], ['r_news', '📰 Game news', 0, false, 0n], ['r_gw', '🎁 Giveaways', 0, false, 0n]];
-// [key, name, who can see it: all | staff, [channel key, name, voice?]]. Everything here is read-only, people use buttons and commands.
+// top role first
+export const ROLES = [['owner', '👑 Owner', 0xffffff, true, 0n], ['mod', '🛡️ Mod', BLUE, true, MODPERMS], ['creator', '🎥 Content Creator', 0xff6f8f, true, 0n], ['partner', '🤝 Partner', 0x9b8cff, true, 0n],
+  ['r_test', '🧪 Playtester', 0x9bc2ff, false, 0n], ['r_news', '📰 Game news', 0, false, 0n], ['r_gw', '🎁 Giveaways', 0, false, 0n]];
+// [key, category, [channel key, name, who: read | talk | staff | creator, type 0 text / 2 voice / 5 announcements]]
 export const LAYOUT = [
-  ['c_games', '🎮 LUMEX GAMES', 'all', [['games', '🎮・games'], ['test', '🧪・playtesting'], ['bugs', '🐛・bug-reports']]],
-  ['c_com', '🧰 COMMUNITY', 'all', [['ideas', '💡・ideas'], ['gw', '🎁・giveaways'], ['polls', '📊・polls'], ['support', '🎫・support']]],
-  ['c_staff', '🔒 STAFF', 'staff', [['staff', '🛡️・staff-chat', 'talk'], ['modlog', '📋・mod-log']]],
-  ['c_tick', '🎫 TICKETS', 'staff', []]];
+  ['c_start', '📌 START HERE', [['welcome', '👋・welcome', 'read'], ['rules', '📜・rules', 'read'], ['ann', '📢・announcements', 'read', 5], ['roles', '🔔・roles', 'read']]],
+  ['c_chat', '💬 CHAT', [['general', '💬・general', 'talk'], ['media', '📸・media', 'talk'], ['cmds', '🤖・commands', 'talk']]],
+  ['c_games', '🎮 LUMEX GAMES', [['games', '🎮・games', 'read'], ['wrng', '⚔️・weapon-rng', 'read'], ['test', '🧪・playtesting', 'read'], ['bugs', '🐛・bug-reports', 'read']]],
+  ['c_com', '🧰 COMMUNITY', [['ideas', '💡・ideas', 'read'], ['gw', '🎁・giveaways', 'read'], ['polls', '📊・polls', 'read'], ['support', '🎫・support', 'read']]],
+  ['c_content', '🎬 CONTENT', [['partners', '🤝・partnerships', 'read'], ['crules', '📜・creator-rules', 'read'], ['cchat', '🎥・creator-chat', 'creator']]],
+  ['c_voice', '🎧 VOICE', [['v1', '🎧・Hangout', 'talk', 2], ['v2', '🎮・Gaming', 'talk', 2], ['v3', '🎥・Creators', 'creator', 2]]],
+  ['c_staff', '🔒 STAFF', [['staff', '🛡️・staff-chat', 'staff'], ['modlog', '📋・mod-log', 'staffread']]],
+  ['c_tick', '🎫 TICKETS', []]];
+const catKind = l => l.length && l.every(x => x[2].startsWith('staff')) ? 'staffread' : '';
 
 // ---- commands ----
 
@@ -79,6 +86,7 @@ export const CMD = {
   say: ['owner', 'Talk as the bot', [opt('text', 'What to say', STR, { max_length: 1800 }), opt('channel', 'Where', CHAN, { ...may, channel_types: [0, 5] })], cSay, { priv: 1, perm: 'owner' }],
   giveaway: ['owner', 'Start a giveaway', [opt('prize', 'What they win', STR, { max_length: 100 }), opt('minutes', 'How long', INT, { min_value: 5, max_value: 43200 }), opt('winners', 'How many winners', INT, { ...may, min_value: 1, max_value: 20 })], cGive, { priv: 1, perm: 'owner' }],
   endgiveaway: ['owner', 'End the newest giveaway now', [], cEndGive, { priv: 1, perm: 'owner' }],
+  creator: ['mod', 'Give or take the Content Creator role', [who, opt('action', 'Give or take', STR, { ...may, ...pick(['give', 'Give'], ['take', 'Take away']) })], cCreator, { priv: 1, perm: P.MANAGE_ROLES }],
   addmod: ['owner', 'Make someone a mod', [who], c => cMod(c, true), { priv: 1, perm: 'owner' }],
   removemod: ['owner', "Take away someone's mod", [who], c => cMod(c, false), { priv: 1, perm: 'owner' }],
 };
@@ -218,7 +226,7 @@ async function log(c, text, color = BLUE) { if (ch(c, 'modlog')) await c.api('PO
 const limit = async (c, k, n) => { if (await c.rpc('hit_limit', { k: `lx:${k}:${c.user.id}`, most: n })) throw new Oops("You're doing that too much. Try again later."); };
 const clean = async (c, t) => { if (await c.rpc('bad_text', { t })) throw new Oops('Keep it clean, with no links or contact info.'); };
 const play = g => `https://www.roblox.com/games/${g.place}`;
-const newsCh = (c, g) => c.g.gameCh?.[g.u] || ch(c, 'games');
+const newsCh = (c, g) => c.g.gameCh?.[g.u] || (/weapon/i.test(g.name) && ch(c, 'wrng')) || ch(c, 'games');
 
 // ---- games, straight from Roblox ----
 
@@ -313,7 +321,7 @@ async function cNewGame(c) {
   st.featured = g.u; await c.set('lxgames', st); const n = await refresh(c), x = n.list.find(y => y.u === g.u) || g;
   const m = gameCard(x, n, { long: 1 });
   m.embeds[0].title = '🆕 OUT NOW: ' + cut(x.name, 200); m.embeds[0].footer.text = 'lumex. studios';
-  const to = c.g.gameCh?.[x.u];
+  const to = newsCh(c, x) === ch(c, 'games') ? null : newsCh(c, x);
   if (to) await c.api('POST', `/channels/${to}/messages`, { ...m, content: ping ? `<@&${r}>` : undefined, allowed_mentions: { roles: ping ? [r] : [] } });
   return card(null, `🆕 **${esc(x.name)}** is at the top of ${inCh(c, 'games')}.${to ? ` The launch post is in <#${to}>.` : ' Use **/gamechannel** to give it its own updates channel.'}`);
 }
@@ -392,20 +400,71 @@ async function cServer(c) {
   return card(g.name, null, { thumb: LOGO_URL, fields: [['👥 Members', num(g.approximate_member_count)], ['🟢 Online', num(g.approximate_presence_count)], ['🎮 Games', num(l.length)], ['🕹️ Playing our games now', num(l.reduce((a, x) => a + x.playing, 0))], ['👀 Total visits', short(l.reduce((a, x) => a + x.visits, 0))]].map(([name, value]) => ({ name, value, inline: true })) });
 }
 async function doAnnounce(c, ping, where) {
-  const id = /^\d+$/.test(where || '') ? where : ch(c, 'games'), r = ch(c, 'r_news');
+  const id = /^\d+$/.test(where || '') ? where : ch(c, 'ann') || ch(c, 'games'), r = ch(c, 'r_news');
   const content = ping === 'everyone' ? '@everyone' : ping === 'news' ? `<@&${r}>` : undefined;
   await c.api('POST', `/channels/${id}/messages`, { ...card('📢 ' + c.v.title, c.v.text), content, allowed_mentions: ping === 'everyone' ? { parse: ['everyone'] } : { roles: ping === 'news' ? [r] : [] } });
   return card(null, `Posted in <#${id}>.`);
+}
+async function cCreator(c) {
+  const on = c.o.action !== 'take';
+  await c.api(on ? 'PUT' : 'DELETE', `/guilds/${c.g.id}/members/${c.o.member}/roles/${ch(c, 'creator')}`, undefined, c.user.username);
+  if (on && ch(c, 'cchat')) await c.api('POST', `/channels/${ch(c, 'cchat')}/messages`, { content: `🎥 Welcome <@${c.o.member}>! Read ${inCh(c, 'crules')} if you haven't yet.`, allowed_mentions: { users: [c.o.member] } }).catch(() => 0);
+  await log(c, `🎥 <@${c.user.id}> ${on ? 'gave' : 'took'} the creator role ${on ? 'to' : 'from'} <@${c.o.member}>`);
+  return card(null, on ? `🎥 <@${c.o.member}> is a content creator now.` : `<@${c.o.member}> isn't a content creator anymore.`);
 }
 async function cMod(c, on) { await c.api(on ? 'PUT' : 'DELETE', `/guilds/${c.g.id}/members/${c.o.member}/roles/${ch(c, 'mod')}`, undefined, c.user.username); await log(c, `🛡️ <@${c.user.id}> ${on ? 'made' : 'removed'} <@${c.o.member}> ${on ? 'a mod' : 'as a mod'}`); return card(null, on ? `🛡️ <@${c.o.member}> is a mod now.` : `<@${c.o.member}> isn't a mod anymore.`); }
 
 // ---- building ----
 
-function overs(c, kind, talk) {
-  const me = { id: c.env.app, type: 1, allow: (P.VIEW | P.SEND | P.EMBED | P.FILES | P.HISTORY | P.MESSAGES | P.CHANNELS).toString(), deny: '0' };
-  const mod = { id: ch(c, 'mod'), type: 0, allow: (P.VIEW | P.HISTORY | P.SEND | (talk ? P.FILES | P.EMBED : 0n)).toString(), deny: '0' };
-  if (kind === 'staff') return [{ id: c.g.id, type: 0, allow: '0', deny: P.VIEW.toString() }, mod, me];
-  return [{ id: c.g.id, type: 0, allow: (P.VIEW | P.HISTORY).toString(), deny: (P.SEND | P.THREADSEND).toString() }, me];
+const RULES = `**1. Be kind.** No bullying, hate, drama or harassment.
+**2. Keep it clean.** Nothing 18+, gross or gory.
+**3. No spam, ads or invite links.** Want to partner? Open a ticket.
+**4. Stay safe.** Never share passwords, cookies or personal info. Staff will never ask.
+**5. No scams, trading or begging for Robux.**
+**6. No exploits or leaks.** Found a bug? Report it, don't abuse it.
+**7. Listen to staff.** Need help? Open a ticket in the support channel.
+
+Follow [Discord's rules](https://discord.com/guidelines) and [Roblox's rules](https://en.help.roblox.com/hc/articles/203313410) too.`;
+const CREATOR_RULES = `**Who gets the role:** anyone who makes videos or streams of Lumex games. Open a ticket with a link to your channel.
+
+**What you get:**
+🎥 The Content Creator role and the creator chat
+📣 Your videos shared by us when they're about our games
+🧪 Early looks at updates before anyone else
+
+**The rules:**
+**1.** Keep videos about our games honest and family friendly.
+**2.** Don't leak anything from playtests or the creator chat until we post it.
+**3.** Link the game in your description.
+**4.** Mark sponsored videos as sponsored.
+**5.** No clickbait that lies about what's in the game.
+
+Break these and the role comes off.`;
+
+function posts(c) {
+  return {
+    welcome: card('Welcome to lumex. studios', `We make Roblox games, and this is where our players hang out.\n\n📜 **Read the rules** in ${inCh(c, 'rules')}\n🎮 **Play our games** in ${inCh(c, 'games')}\n🔔 **Pick your pings** in ${inCh(c, 'roles')}\n🎫 **Need help?** Go to ${inCh(c, 'support')}`, { image: c.env.url + '/storage/v1/object/public/brand/banner.png', color: INK, rows: [row(url('Our Roblox group', GROUP_URL, '👥'))] }),
+    rules: card('📜 Rules', RULES, { color: INK }),
+    roles: card('🔔 Pick your pings', '📰 **Game news:** launches and updates\n🧪 **Playtester:** help test new stuff early\n🎁 **Giveaways:** when you can win things\n\nPress one to get it. Press it again to remove it.', { rows: [roleRow()] }),
+    wrng: card('⚔️ Weapon RNG', 'Updates for our weapon RNG game show up here.', { rows: [row(btn('Game news pings', 'role:r_news', 2, '📰'))] }),
+    test: card('🧪 Playtesting', 'Help us test new games and updates before anyone else.\n\nGet the **Playtester** role, and we\'ll ping you when a test starts.', { rows: [row(btn('Become a playtester', 'role:r_test', 1, '🧪'))] }),
+    bugs: card('🐛 Bug reports', 'Found something broken? Press **Report a bug** on the game in ' + inCh(c, 'games') + ', or type **/bug**.', { color: RED }),
+    ideas: card('💡 Ideas', 'Type **/suggest** to send an idea. Vote with 👍 and 👎.', { color: GOLD }),
+    support: card('🎫 Need help?', 'Press the button to talk to staff in private. Use it for help, reports, partnerships and creator roles.', { rows: [row(btn('Open a ticket', 'ticket', 1, '🎫'))] }),
+    partners: card('🤝 Partnerships', 'Want to partner with Lumex? Open a ticket in ' + inCh(c, 'support') + ' with your server or group link and how many members you have.\n\nOur partners show up here.'),
+    crules: card('🎥 Content creators', CREATOR_RULES, { color: 0xff6f8f, rows: [row(btn('Apply with a ticket', 'ticket', 1, '🎫'))] }),
+    staff: card('🛡️ Staff guide', `Type **/help** to see every command. **3 warnings** is an hour timeout, and **5** is a day. Everything gets written in ${inCh(c, 'modlog')}. Give creators their role with **/creator**.`),
+  };
+}
+
+
+function overs(c, kind) {
+  const v = P.VIEW | P.HISTORY | P.CONNECT, say = P.SEND | P.THREADSEND | P.SPEAK, me = { id: c.env.app, type: 1, allow: (v | P.SEND | P.EMBED | P.FILES | P.MESSAGES | P.CHANNELS).toString(), deny: '0' };
+  const mod = { id: ch(c, 'mod'), type: 0, allow: (v | say | P.FILES | P.EMBED).toString(), deny: '0' }, all = c.g.id;
+  if (kind === 'staff' || kind === 'staffread') return [{ id: all, type: 0, allow: '0', deny: P.VIEW.toString() }, mod, me];
+  if (kind === 'creator') return [{ id: all, type: 0, allow: '0', deny: P.VIEW.toString() }, { id: ch(c, 'creator'), type: 0, allow: (v | say | P.FILES | P.EMBED).toString(), deny: '0' }, mod, me];
+  if (kind === 'talk') return [{ id: all, type: 0, allow: v.toString(), deny: '0' }, me];
+  return [{ id: all, type: 0, allow: v.toString(), deny: say.toString() }, mod, me];
 }
 export async function cSetup(c) {
   const gid = c.i.guild_id, g0 = await c.api('GET', '/guilds/' + gid);
@@ -421,18 +480,26 @@ export async function cSetup(c) {
     const r = roles.find(x => x.id === c.g.ids[k]) || roles.find(x => x.name === name && !x.managed) || (k === 'mod' && roles.find(x => !x.managed && /\b(mod|mods|moderator|staff)\b/i.test(x.name)));
     if (r) c.g.ids[k] = r.id; else { c.g.ids[k] = (await c.api('POST', `/guilds/${gid}/roles`, { name, color, hoist, permissions: perms.toString(), mentionable: false })).id; made.push(name); await keep(); }
   }
-  const chans = await c.api('GET', `/guilds/${gid}/channels`);
-  for (const [k, name, kind, list] of LAYOUT) {
-    const cat = chans.find(x => x.id === c.g.ids[k]) || chans.find(x => x.type === 4 && x.name === name) || await c.api('POST', `/guilds/${gid}/channels`, { name, type: 4, permission_overwrites: overs(c, kind) });
+  await tryIt('Your owner role', () => c.api('PUT', `/guilds/${gid}/members/${c.user.id}/roles/${c.g.ids.owner}`));
+  await tryIt('Role order', async () => {
+    const now = await c.api('GET', `/guilds/${gid}/roles`), top = now.find(x => x.tags?.bot_id === c.env.app)?.position || ROLES.length + 1;
+    await c.api('PATCH', `/guilds/${gid}/roles`, ROLES.map(([k], n) => ({ id: c.g.ids[k], position: Math.max(1, Math.min(top - 1, ROLES.length) - n) })));
+  });
+  const chans = await c.api('GET', `/guilds/${gid}/channels`), community = g0.features?.includes('COMMUNITY');
+  for (const [k, name, list] of LAYOUT) {
+    const cat = chans.find(x => x.id === c.g.ids[k]) || chans.find(x => x.type === 4 && x.name === name) || await c.api('POST', `/guilds/${gid}/channels`, { name, type: 4, permission_overwrites: overs(c, catKind(list) || 'talk') });
     if (!chans.includes(cat)) made.push(name);
     c.g.ids[k] = cat.id;
-    for (const [ck, cn, talk] of list) {
-      const x = chans.find(y => y.id === c.g.ids[ck]) || chans.find(y => y.type === 0 && y.name === cn);
+    for (const [ck, cn, kind, type = 0] of list) {
+      const x = chans.find(y => y.id === c.g.ids[ck]) || chans.find(y => y.name === cn && y.type !== 4);
       if (x) { c.g.ids[ck] = x.id; continue; }
-      c.g.ids[ck] = (await c.api('POST', `/guilds/${gid}/channels`, { name: cn, type: 0, parent_id: cat.id, permission_overwrites: overs(c, kind, talk) })).id;
-      made.push('#' + cn); await keep();
+      c.g.ids[ck] = (await c.api('POST', `/guilds/${gid}/channels`, { name: cn, type: type === 5 && !community ? 0 : type, parent_id: cat.id, permission_overwrites: overs(c, kind) })).id;
+      made.push(type === 2 ? '🔊' + cn : '#' + cn); await keep();
     }
   }
+  if (community) await tryIt('Community channels', () => c.api('PATCH', '/guilds/' + gid, { rules_channel_id: ch(c, 'rules'), public_updates_channel_id: ch(c, 'staff'), system_channel_id: ch(c, 'general'), system_channel_flags: 4 | 8 }));
+  else await tryIt('Join messages', () => c.api('PATCH', '/guilds/' + gid, { system_channel_id: ch(c, 'general'), system_channel_flags: 4 | 8 }));
+  await tryIt('AFK', () => c.api('PATCH', '/guilds/' + gid, { verification_level: Math.max(g0.verification_level || 0, 1), default_message_notifications: 1, explicit_content_filter: 2 }));
   await keep();
   await c.edit(card('🔨 Setting up', 'Loading your games from Roblox…')).catch(() => 0);
   await tryIt('Games', () => refresh(c));
@@ -441,10 +508,7 @@ export async function cSetup(c) {
     if (c.g.posts[k]) try { await c.api('PATCH', `/channels/${id}/messages/${c.g.posts[k]}`, m); return; } catch (e) { if (e.status !== 404) throw e; }
     c.g.posts[k] = (await c.api('POST', `/channels/${id}/messages`, m)).id; await keep();
   });
-  await put('support', card('🎫 Need help?', 'Press the button to talk to staff in private. Only you and staff can see it.', { rows: [row(btn('Open a ticket', 'ticket', 1, '🎫'))] }));
-  await put('test', card('🧪 Playtesting', 'Help us test new games and updates before anyone else.\n\nGet the **Playtester** role, and we\'ll ping you when a test starts.', { rows: [row(btn('Become a playtester', 'role:r_test', 1, '🧪'))] }));
-  await put('bugs', card('🐛 Bug reports', 'Found something broken? Press **Report a bug** on the game in ' + inCh(c, 'games') + ', or type **/bug**.', { color: RED }));
-  await put('ideas', card('💡 Ideas', 'Type **/suggest** to send an idea. Vote with 👍 and 👎.', { color: GOLD }));
+  for (const [k, m] of Object.entries(posts(c))) await put(k, m);
   await tryIt('Invite link', async () => { if (!c.g.invite) { const sys = g0.rules_channel_id || g0.system_channel_id || ch(c, 'games'); c.g.invite = 'https://discord.gg/' + (await c.api('POST', `/channels/${sys}/invites`, { max_age: 0, max_uses: 0, unique: false })).code; } });
   await keep();
   const n = ((await c.get('lxgames'))?.list || []).length;
